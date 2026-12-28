@@ -58,7 +58,7 @@ function emblem(c=''){const s=skin(c),file=c==='Mobile'?'Mobile':s.short.replace
  return`<div class="tile">${img}${svg}<small>${c==='Mobile'?'Mobile':s.short}</small></div>`}
 const pill=(t,c)=>t?`<span class="pill" style="--p:${c}">${esc(t)}</span>`:'';
 const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a0c','Pas commencé':'#e0283c','Liste de souhaits':'#d9368b','Précommandé':'#8b3fd9','Acheté':'#0a84c6'}[t]||'#6b7280');
-const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div><div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
+const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div>${get(g.compilation)?`<div class="sub">📦 Fait partie de : ${esc(get(g.compilation).titre)}</div>`:''}<div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
 const grid=l=>`<div class="grid">${l.map(row).join('')}</div>`;
 function hero(){const own=live('games').filter(VIEWS['Collection']);const done=own.filter(g=>g.completion==='Terminé').length;
  $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')+formatChart()}
@@ -157,9 +157,9 @@ function editGame(id){
  dlg.innerHTML=`<form id="f"><h3>${id?'Modifier':'Ajout rapide'}</h3>
 <label>Statut<select name="statut">${opts(STATUTS,g.statut)}</select></label>
 <label>Titre<input name="titre" required value="${esc(g.titre)}"></label><div id="dup" class="sub"></div>
+${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
 <label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>
 <div id="compBox" hidden><p class="sub">La complétion est calculée d'après ces jeux. Choisir « Terminé » les termine tous.</p><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
-${get(g.compilation)?`<p><button type="button" id="back">‹ ${esc(get(g.compilation).titre)}</button></p>`:''}
 <label>Console<select name="console">${opts(['',...CONSOLES],g.console)}</select></label>
 <label>Édition<input name="edition" value="${esc(g.edition)}"></label>
 <fieldset><legend>Format(s)</legend>${checks('formats',FORMATS,g.formats)}</fieldset>
