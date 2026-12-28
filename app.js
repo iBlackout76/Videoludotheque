@@ -19,10 +19,14 @@ const get=id=>db.games[id]&&!db.games[id]._del?db.games[id]:null;
 const merge=(a,b)=>{for(const t of['games','dlc'])for(const[id,r]of Object.entries(b[t]||{}))if(!a[t][id]||r._m>a[t][id]._m)a[t][id]=r;return a};
 
 /* ---------- vues (mêmes filtres que Notion) ---------- */
+const isDone=g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service'].includes(g.annee);
+const isAch=g=>['Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations'].includes(g.achevement);
+const ANNEES_ACH=['',...Array.from({length:new Date().getFullYear()-2004},(_,i)=>String(new Date().getFullYear()-i))];
+const openYears=new Set();let openInit=false;
 const VIEWS={
  'Collection':g=>g.completion!=='Archivé'&&!get(g.origine)&&!get(g.substitution)&&!['Liste de souhaits','Précommandé','Acheté','Archivé'].includes(g.statut),
  'Souhaits':g=>['Liste de souhaits','Acheté','Précommandé'].includes(g.statut),
- 'Complétion':g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service','','2014'].includes(g.annee||''),
+ 'Complétion':g=>isDone(g)||isAch(g),
  'Pas commencé':g=>g.completion==='Pas commencé'&&g.statut==='Dans la collection'&&!get(g.origine),
  'Archives':g=>g.statut==='Archivé',
  'Répartition':g=>!get(g.compilation)&&(g.supports||[]).some(s=>SUPPORTS.includes(s)&&!CHART_EXCLUDED.includes(s))&&!['Jeu service','Archivé'].includes(g.completion)&&g.statut==='Dans la collection',
@@ -77,12 +81,21 @@ function render(){
  const l=live('games').filter(g=>VIEWS[view](g)&&(!c||inConsole(g,c))&&norm([g.titre,...(g.series||[]),...live('games').filter(x=>x.compilation===g.id).map(x=>x.titre)].join(' ')).includes(q)).sort(cmp);
  if(view==='Répartition')return chart(m,l);
  let h=`<p class="sub">${l.length} jeu(x)</p>`;
- if(view==='Complétion'){for(const y of[...new Set(l.map(g=>g.annee))].sort().reverse()){const s=l.filter(g=>g.annee===y);h+=`<h3>${esc(y)} (${s.length})</h3>`+grid(s)}}
+ if(view==='Complétion')h+=calendar(l);
  else h+=grid(l.slice(0,limit))+more(l.length);
  m.innerHTML=h;
 }
 const more=n=>n>limit?'<p><button id="more">Afficher plus</button></p>':'';
 const inConsole=(g,c)=>g.console===c;
+function calendar(l){
+ const by={},put=(y,g,mark)=>{const b=by[y]??=new Map();b.set(g.id,{g,marks:(b.get(g.id)?.marks||'')+mark})};
+ for(const g of l){if(isDone(g))put(g.annee||'À renseigner',g,'🏁');if(isAch(g))put(g.anneeAch||'À renseigner',g,'🏆')}
+ const rank=y=>/^\d{4}$/.test(y)?+y:y==='Indéterminée'?-1:-2;
+ const years=Object.keys(by).sort((a,b)=>rank(b)-rank(a));
+ if(!openInit&&years.length){openYears.add(years[0]);openInit=true}
+ return'<p class="sub">🏁 terminé · 🏆 achevé à 100 %</p><div class="timeline">'+years.map(y=>{const items=[...by[y].values()],n=m=>items.filter(x=>x.marks.includes(m)).length;
+  return`<details data-y="${esc(y)}" ${openYears.has(y)?'open':''}><summary><b>${esc(y)}</b><span>🏁 ${n('🏁')} · 🏆 ${n('🏆')}</span></summary><div class="grid">${items.map(x=>row(x.g).replace('<div class="name">',()=>'<div class="name">'+x.marks+' ')).join('')}</div></details>`}).join('')+'</div>'}
+$('#main').addEventListener('toggle',e=>{const y=e.target.dataset?.y;if(y)e.target.open?openYears.add(y):openYears.delete(y)},true);
 function chart(m,l){
  const by={};for(const g of l){const o=by[g.console||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
  const max=Math.max(1,...Object.values(by).map(o=>o.p+o.n));
@@ -98,7 +111,7 @@ const PHYSIQUES=['Cartouche','CD','DVD','BD','BD UHD','UMD','Mini DVD - Disque o
 const APPLE_SUPPORTS=['App Store','App Store - Apple Arcade'];
 const SANS_ACHEVEMENT=['PlayStation','PlayStation 2','PlayStation Portable','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Mobile'];
 function applyRules(f){
- f.achevement.parentNode.hidden=SANS_ACHEVEMENT.includes(f.console.value);
+ f.anneeAch.parentNode.hidden=f.achevement.parentNode.hidden=SANS_ACHEVEMENT.includes(f.console.value);
  const apple=f.console.value==='iOS';
  for(const i of f.querySelectorAll('[name=formats]')){if(apple)i.checked=i.value==='Numérique';i.parentNode.hidden=apple&&i.value!=='Numérique'}
  const formats=[...f.querySelectorAll('[name=formats]:checked')].map(i=>i.value);
@@ -155,6 +168,7 @@ ${get(g.compilation)?`<p><button type="button" id="back">‹ ${esc(get(g.compila
 <label>Complétion<select name="completion">${opts(COMPLETION,g.completion)}</select></label>
 <label>Année de complétion<select name="annee">${opts(ANNEES,g.annee)}</select></label>
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
+<label>Année d'achèvement<select name="anneeAch">${opts(ANNEES_ACH,g.anneeAch)}</select></label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
 ${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
@@ -174,8 +188,8 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   if(!f.estCompilation.checked&&before.length&&!confirm('Détacher les '+before.length+' jeu(x) de cette compilation ? Leurs fiches sont conservées.'))return;
   const d=new FormData(f);
   const n={...g,id:id||uid(),_m:Date.now()};
-  for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire'])n[k]=d.get(k).trim();
-  if(SANS_ACHEVEMENT.includes(n.console))n.achevement='';
+  for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire','anneeAch'])n[k]=d.get(k).trim();
+  if(SANS_ACHEVEMENT.includes(n.console))n.achevement=n.anneeAch='';
   n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
   n.estCompilation=d.has('estCompilation');
