@@ -101,6 +101,16 @@ function applyRules(f){
   const ok=apple?APPLE_SUPPORTS.includes(i.value):formats.includes(PHYSIQUES.includes(i.value)?'Physique':'Numérique');
   i.disabled=!ok;i.parentNode.hidden=!ok}
 }
+function applyComp(pid,forced){
+ const p=get(pid);if(!p)return;
+ const kids=()=>live('games').filter(x=>x.compilation===pid&&!['Archivé','Jeu service'].includes(x.completion));
+ if(forced){const year=/^\d{4}$/.test(p.annee)?p.annee:'';
+  for(const k of kids())if(k.completion!=='Terminé'||(year&&!k.annee))db.games[k.id]={...k,completion:'Terminé',annee:k.annee||year,_m:Date.now()}}
+ const c=kids().map(k=>k.completion);if(!c.length)return;
+ const v=c.every(x=>x==='Terminé')?'Terminé':c.every(x=>x==='Pas commencé')?'Pas commencé':c.some(x=>x==='Terminé'||x==='Partiellement')?'Partiellement':'En cours';
+ const annee=v==='Terminé'?'Voir les jeux compilés':p.annee==='Voir les jeux compilés'?'':p.annee||'';
+ if(v!==p.completion||annee!==(p.annee||''))db.games[pid]={...p,completion:v,annee,_m:Date.now()}
+}
 function setupComp(f,before,all){
  const items=before.map(x=>({id:x.id,titre:x.titre}));
  const input=$('#compNew'),box=$('#compBox'),list=$('#compList');
@@ -140,7 +150,7 @@ function editGame(id){
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
 <label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>
-<div id="compBox" hidden><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
+<div id="compBox" hidden><p class="sub">La complétion est calculée d'après ces jeux. Choisir « Terminé » les termine tous.</p><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
 ${get(g.compilation)?`<p><button type="button" id="back">‹ ${esc(get(g.compilation).titre)}</button></p>`:''}${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
 <datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
 ${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
@@ -169,10 +179,13 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   for(const k of kept){
    if(k.id){if(db.games[k.id].compilation!==n.id)db.games[k.id]={...db.games[k.id],compilation:n.id,_m:Date.now()}}
    else{const c={id:uid(),_m:Date.now(),titre:k.titre,console:n.console,statut:n.statut,formats:[...n.formats],supports:[...n.supports],series:[...n.series],edition:'',completion:'Pas commencé',annee:'',achevement:'Pas commencé',completude:'',commentaire:'',compilation:n.id};db.games[c.id]=c}}
+  const moved=kept.map(k=>k.id&&all.find(x=>x.id===k.id)?.compilation).filter(x=>x&&x!==n.id);
+  if(n.estCompilation)applyComp(n.id,n.completion==='Terminé'&&g.completion!=='Terminé');
+  for(const p of[n.compilation,...moved])if(p)applyComp(p);
   await save();
   render();autoSync();if(e.submitter?.value==='again'){editGame();$('#f').titre.focus()}else if(id&&get(n.compilation))editGame(n.compilation);else dlg.close()};
  $('#close').onclick=()=>dlg.close();
- if(id){$('#del').onclick=async()=>{if(!confirm('Supprimer ce jeu ?'))return;db.games[id]={id,_del:true,_m:Date.now()};await save();dlg.close();render();autoSync()};
+ if(id){$('#del').onclick=async()=>{if(!confirm('Supprimer ce jeu ?'))return;db.games[id]={id,_del:true,_m:Date.now()};if(g.compilation)applyComp(g.compilation);await save();dlg.close();render();autoSync()};
   $('#newdlc').onclick=()=>editDlc(null,id)}
 }
 function editDlc(id,game){
