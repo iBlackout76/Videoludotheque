@@ -100,6 +100,22 @@ function applyRules(f){
   const ok=apple?APPLE_SUPPORTS.includes(i.value):formats.includes(PHYSIQUES.includes(i.value)?'Physique':'Numérique');
   i.disabled=!ok;i.parentNode.hidden=!ok}
 }
+function setupComp(f,before,all){
+ const items=before.map(x=>({id:x.id,titre:x.titre}));
+ const input=$('#compNew'),box=$('#compBox'),list=$('#compList');
+ const draw=()=>{list.innerHTML=items.map((k,i)=>`<div class="chip"><span>${esc(k.titre)}${k.id?'':' <small>(nouvelle fiche)</small>'}</span><button type="button" data-rm="${i}" aria-label="Retirer">✕</button></div>`).join('')};
+ const add=()=>{const v=input.value.trim();if(!v)return true;
+  const hit=all.find(x=>label(x)===v);
+  if(hit&&get(hit.compilation)&&!before.some(b=>b.id===hit.id)&&!confirm('Ce jeu est déjà dans une autre compilation. Le déplacer ?'))return false;
+  const titre=hit?hit.titre:v;
+  if(!items.some(k=>hit?k.id===hit.id:norm(k.titre)===norm(titre)))items.push({id:hit?.id,titre});
+  input.value='';draw();return true};
+ $('#compAdd').onclick=()=>{add();input.focus()};
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+ list.onclick=e=>{const b=e.target.closest('[data-rm]');if(b){items.splice(+b.dataset.rm,1);draw()}};
+ const show=()=>box.hidden=!f.estCompilation.checked;
+ f.estCompilation.onchange=show;show();draw();
+ return{items,add}}
 function editGame(id){
  const g=id?db.games[id]:{statut:'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:[]};
  const all=live('games').filter(x=>x.id!==id).sort(cmp);
@@ -119,24 +135,36 @@ function editGame(id){
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
-<label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
+<label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>
+<div id="compBox" hidden><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
+${get(g.compilation)?`<p class="sub">Fait partie de : ${esc(get(g.compilation).titre)}</p>`:''}${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
 <datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
-${children('compilation','Jeux compilés')}${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
+${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
 ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div>`).join('')}<button type="button" id="newdlc">+ DLC</button>`:''}
 <div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':'<button value="again">Enregistrer + suivant</button>'}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
  dlg.scrollTop=0;
  const f=$('#f');
  const rules=()=>applyRules(f);f.console.onchange=rules;for(const i of f.querySelectorAll('[name=formats]'))i.onchange=rules;rules();
+ const before=id?live('games').filter(x=>x.compilation===id).sort(cmp):[];
+ const comp=setupComp(f,before,all);
  f.titre.oninput=()=>{const t=norm(f.titre.value.trim());const d=t?all.filter(x=>norm(x.titre)===t):[];$('#dup').textContent=d.length?'⚠️ Déjà présent : '+d.map(x=>x.console+' ('+x.statut+')').join(', '):''};
- f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f);
+ f.onsubmit=async e=>{e.preventDefault();if(f.estCompilation.checked&&!comp.add())return;
+  if(!f.estCompilation.checked&&before.length&&!confirm('Détacher les '+before.length+' jeu(x) de cette compilation ? Leurs fiches sont conservées.'))return;
+  const d=new FormData(f);
   const n={...g,id:id||uid(),_m:Date.now()};
   for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire'])n[k]=d.get(k).trim();
   n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
   n.estCompilation=d.has('estCompilation');
   for(const k of['origine','substitution']){const v=d.get(k).trim();const hit=all.find(x=>label(x)===v);if(v&&!hit)return alert('Jeu introuvable : choisis-le dans la liste proposée.');n[k]=hit?.id||''}
-  db.games[n.id]=n;await save();
+  db.games[n.id]=n;
+  const kept=n.estCompilation?comp.items:[];
+  for(const x of before)if(!kept.some(k=>k.id===x.id))db.games[x.id]={...db.games[x.id],compilation:'',_m:Date.now()};
+  for(const k of kept){
+   if(k.id){if(db.games[k.id].compilation!==n.id)db.games[k.id]={...db.games[k.id],compilation:n.id,_m:Date.now()}}
+   else{const c={id:uid(),_m:Date.now(),titre:k.titre,console:n.console,statut:n.statut,formats:[...n.formats],supports:[...n.supports],series:[...n.series],edition:'',completion:'Pas commencé',annee:'',achevement:'Pas commencé',completude:'',commentaire:'',compilation:n.id};db.games[c.id]=c}}
+  await save();
   render();autoSync();if(e.submitter?.value==='again'){editGame();$('#f').titre.focus()}else dlg.close()};
  $('#close').onclick=()=>dlg.close();
  if(id){$('#del').onclick=async()=>{if(!confirm('Supprimer ce jeu ?'))return;db.games[id]={id,_del:true,_m:Date.now()};await save();dlg.close();render();autoSync()};
