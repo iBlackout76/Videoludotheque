@@ -101,8 +101,7 @@ function applyRules(f){
   i.disabled=!ok;i.parentNode.hidden=!ok}
 }
 function editGame(id){
- let last={};try{last=JSON.parse(localStorage.getItem('last'))||{}}catch{}
- const g=id?db.games[id]:{statut:'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:['Physique'],...last};
+ const g=id?db.games[id]:{statut:'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:[]};
  const all=live('games').filter(x=>x.id!==id).sort(cmp);
  const rel=(k,t)=>`<label>${t}<input name="${k}" list="jeux" value="${esc(get(g[k])?label(get(g[k])):'')}"></label>`;
  const children=(k,t)=>{const s=id?live('games').filter(x=>x[k]===id):[];return s.length?`<h4>${t}</h4>${s.map(row).join('')}`:''};
@@ -120,12 +119,13 @@ function editGame(id){
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
-${rel('compilation','Compilation')}${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
+<label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
 <datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
 ${children('compilation','Jeux compilés')}${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
 ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div>`).join('')}<button type="button" id="newdlc">+ DLC</button>`:''}
 <div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':'<button value="again">Enregistrer + suivant</button>'}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
+ dlg.scrollTop=0;
  const f=$('#f');
  const rules=()=>applyRules(f);f.console.onchange=rules;for(const i of f.querySelectorAll('[name=formats]'))i.onchange=rules;rules();
  f.titre.oninput=()=>{const t=norm(f.titre.value.trim());const d=t?all.filter(x=>norm(x.titre)===t):[];$('#dup').textContent=d.length?'⚠️ Déjà présent : '+d.map(x=>x.console+' ('+x.statut+')').join(', '):''};
@@ -134,9 +134,9 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire'])n[k]=d.get(k).trim();
   n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
-  for(const k of['compilation','origine','substitution']){const v=d.get(k).trim();const hit=all.find(x=>label(x)===v);if(v&&!hit)return alert('Jeu introuvable : choisis-le dans la liste proposée.');n[k]=hit?.id||''}
+  n.estCompilation=d.has('estCompilation');
+  for(const k of['origine','substitution']){const v=d.get(k).trim();const hit=all.find(x=>label(x)===v);if(v&&!hit)return alert('Jeu introuvable : choisis-le dans la liste proposée.');n[k]=hit?.id||''}
   db.games[n.id]=n;await save();
-  if(!id)localStorage.setItem('last',JSON.stringify({console:n.console,statut:n.statut,formats:n.formats,supports:n.supports}));
   render();autoSync();if(e.submitter?.value==='again'){editGame();$('#f').titre.focus()}else dlg.close()};
  $('#close').onclick=()=>dlg.close();
  if(id){$('#del').onclick=async()=>{if(!confirm('Supprimer ce jeu ?'))return;db.games[id]={id,_del:true,_m:Date.now()};await save();dlg.close();render();autoSync()};
