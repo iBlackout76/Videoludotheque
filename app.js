@@ -34,10 +34,35 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cmp=(a,b)=>a.titre.localeCompare(b.titre,'fr',{numeric:true});
 const norm=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const row=g=>`<div class="row" data-id="${esc(g.id)}">${g.favori?'★ ':''}${esc(g.titre)}<div class="sub">${esc([g.console,g.edition,(g.formats||[]).join(', '),g.completion,view==='Souhaits'?g.statut:''].filter(Boolean).join(' · '))}</div></div>`;
+const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Favoris':['⭐','#b58400'],'Archives':['🗄️','#6b7280'],'Tous':['🌈','#8b3fd9'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
+function skin(c=''){
+ const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo 3DS':'3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
+ const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0a84c6':c==='iOS'?'#62646e':'#8b3fd9';
+ return{short,color}}
+const ART={
+ disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+ cart:'<path d="M5 3h14v18H5zM8 7h8v6H8zM8 17h8"/>',
+ hand:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 5h6v6H9zM9 16h3M10.5 14.5v3M15 16h.01"/>',
+ wide:'<rect x="2" y="6" width="20" height="12" rx="4"/><path d="M8 9h8v6H8zM4.5 12h1M18.5 12h1"/>',
+ dual:'<rect x="4" y="2" width="16" height="9" rx="1.5"/><rect x="4" y="13" width="16" height="9" rx="1.5"/><path d="M9 15.5h6v4H9z"/>',
+ pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 16v5"/>',
+ phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'};
+const KIND={'PlayStation Portable':'wide','PlayStation Vita':'wide','Game Boy':'hand','Game Boy Color':'hand','Game Boy Advance':'wide','Nintendo DS':'dual','Nintendo 3DS':'dual','Nintendo 64':'cart','Nintendo Switch':'wide','Nintendo Switch 2':'wide','Windows':'pc','iOS':'phone','Mobile':'phone'};
+const noLogo=new Set();
+function emblem(c=''){const s=skin(c),file=c==='Mobile'?'Mobile':s.short.replace(/\W/g,'');
+ const svg=`<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[KIND[c]||'disc']}</svg>`;
+ const img=c&&!noLogo.has(file)?`<img src="logos/${file}.png" alt="" onload="this.parentNode.classList.add('custom')" onerror="noLogo.add('${file}');this.remove()">`:'';
+ return`<div class="tile">${img}${svg}<small>${c==='Mobile'?'Mobile':s.short}</small></div>`}
+const pill=(t,c)=>t?`<span class="pill" style="--p:${c}">${esc(t)}</span>`:'';
+const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a0c','Pas commencé':'#e0283c','Liste de souhaits':'#d9368b','Précommandé':'#8b3fd9','Acheté':'#0a84c6'}[t]||'#6b7280');
+const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${g.favori?'⭐ ':''}${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div><div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
+const grid=l=>`<div class="grid">${l.map(row).join('')}</div>`;
+function hero(){const own=live('games').filter(VIEWS['Collection']);const done=own.filter(g=>g.completion==='Terminé').length;
+ $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}
 
 function render(){
- $('#nav').innerHTML=Object.keys(VIEWS).map(v=>`<button data-v="${v}" class="${v===view?'on':''}">${v}</button>`).join('');
+ hero();
+ $('#nav').innerHTML=Object.keys(VIEWS).map(v=>`<button data-v="${v}" class="${v===view?'on':''}" style="--c:${ICONS[v][1]}">${ICONS[v][0]} ${v}</button>`).join('');
  const c=$('#fc').value;
  $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+['PlayStation*','Nintendo*','Xbox & Windows*','Apple*','Autres*',...CONSOLES].map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
@@ -45,12 +70,12 @@ function render(){
  const q=norm($('#q').value);
  if(view==='DLC'){
   const l=live('dlc').map(d=>({...d,jeu:get(d.game)})).filter(d=>norm(d.titre+' '+(d.jeu?.titre||'')).includes(q)&&(!c||inConsole(d.jeu||{},c))).sort(cmp);
-  m.innerHTML=`<p class="sub">${l.length} DLC</p>`+l.slice(0,limit).map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}<div class="sub">${esc(d.jeu?[d.jeu.titre,d.jeu.console].join(' · '):'')}</div></div>`).join('')+more(l.length);return}
+  m.innerHTML=`<p class="sub">${l.length} DLC</p><div class="grid">`+l.slice(0,limit).map(d=>`<div class="row" data-dlc="${esc(d.id)}"><div class="info"><div class="name">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div><div class="sub">${esc(d.jeu?[d.jeu.titre,d.jeu.console].join(' · '):'')}</div></div></div>`).join('')+'</div>'+more(l.length);return}
  const l=live('games').filter(g=>VIEWS[view](g)&&(!c||inConsole(g,c))&&norm(g.titre+' '+(g.series||[]).join(' ')).includes(q)).sort(cmp);
  if(view==='Répartition')return chart(m,l);
  let h=`<p class="sub">${l.length} jeu(x)</p>`;
- if(view==='Complétion'){for(const y of[...new Set(l.map(g=>g.annee))].sort().reverse()){const s=l.filter(g=>g.annee===y);h+=`<h3>${esc(y)} (${s.length})</h3>`+s.map(row).join('')}}
- else h+=l.slice(0,limit).map(row).join('')+more(l.length);
+ if(view==='Complétion'){for(const y of[...new Set(l.map(g=>g.annee))].sort().reverse()){const s=l.filter(g=>g.annee===y);h+=`<h3>${esc(y)} (${s.length})</h3>`+grid(s)}}
+ else h+=grid(l.slice(0,limit))+more(l.length);
  m.innerHTML=h;
 }
 const more=n=>n>limit?'<p><button id="more">Afficher plus</button></p>':'';
@@ -61,13 +86,13 @@ function inConsole(g,c){const k=g.console||'';
 function chart(m,l){
  const by={};for(const g of l){const o=by[g.console||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
  const max=Math.max(1,...Object.values(by).map(o=>o.p+o.n));
- m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--ac)">■</b> Physique · <b style="color:#b5835a">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="row">${esc(k)} <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/max*100}%;background:var(--ac)"></i><i style="width:${o.n/max*100}%;background:#b5835a"></i></div></div>`).join('');
+ m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--ac)">■</b> Physique · <b style="color:#b5835a">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="stat"><div style="display:flex;gap:10px;align-items:center;--k:${skin(k).color}">${emblem(k==='(sans)'?'':k)}<b>${esc(k)}</b></div> <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/max*100}%;background:var(--ac)"></i><i style="width:${o.n/max*100}%;background:#b5835a"></i></div></div>`).join('');
 }
 
 /* ---------- formulaires ---------- */
 const dlg=$('#dlg');
 const opts=(list,v)=>[...new Set([...list,v??''])].map(o=>`<option ${o===(v??'')?'selected':''}>${esc(o)}</option>`).join('');
-const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><input type="checkbox" name="${name}" value="${esc(o)}" ${v.includes(o)?'checked':''}> ${esc(o)}</label>`).join('');
+const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><input type="checkbox" name="${name}" value="${esc(o)}" ${v.includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('');
 const label=g=>`${g.titre} — ${g.console||'?'}${g.edition?' ('+g.edition+')':''} #${g.id.slice(-4)}`;
 function editGame(id){
  let last={};try{last=JSON.parse(localStorage.getItem('last'))||{}}catch{}
