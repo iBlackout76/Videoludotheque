@@ -64,7 +64,7 @@ function render(){
  hero();
  $('#nav').innerHTML=Object.keys(VIEWS).map(v=>`<button data-v="${v}" class="${v===view?'on':''}" style="--c:${ICONS[v][1]}">${ICONS[v][0]} ${v}</button>`).join('');
  const c=$('#fc').value;
- $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+['PlayStation*','Nintendo*','Xbox & Windows*','Apple*','Autres*',...CONSOLES].map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
+ $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
  if(view==='Réglages')return settings(m);
  const q=norm($('#q').value);
@@ -79,10 +79,7 @@ function render(){
  m.innerHTML=h;
 }
 const more=n=>n>limit?'<p><button id="more">Afficher plus</button></p>':'';
-function inConsole(g,c){const k=g.console||'';
- const brand={'PlayStation*':x=>x.startsWith('PlayStation'),'Nintendo*':x=>/^(Game Boy|Nintendo|Wii)/.test(x),'Xbox & Windows*':x=>/^(Xbox|Windows)/.test(x),'Apple*':x=>x==='iOS'};
- if(c==='Autres*')return!Object.values(brand).some(f=>f(k));
- return brand[c]?brand[c](k):k===c}
+const inConsole=(g,c)=>g.console===c;
 function chart(m,l){
  const by={};for(const g of l){const o=by[g.console||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
  const max=Math.max(1,...Object.values(by).map(o=>o.p+o.n));
