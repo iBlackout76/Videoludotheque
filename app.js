@@ -24,7 +24,6 @@ const VIEWS={
  'Souhaits':g=>['Liste de souhaits','Acheté','Précommandé'].includes(g.statut),
  'Complétion':g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service','','2014'].includes(g.annee||''),
  'Pas commencé':g=>g.completion==='Pas commencé'&&g.statut==='Dans la collection'&&!get(g.origine),
- 'Favoris':g=>g.favori,
  'Archives':g=>g.statut==='Archivé',
  'Tous':()=>true,
  'Répartition':g=>!get(g.compilation)&&(g.supports||[]).some(s=>SUPPORTS.includes(s)&&!CHART_EXCLUDED.includes(s))&&!['Jeu service','Archivé'].includes(g.completion)&&g.statut==='Dans la collection',
@@ -34,7 +33,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cmp=(a,b)=>a.titre.localeCompare(b.titre,'fr',{numeric:true});
 const norm=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Favoris':['⭐','#b58400'],'Archives':['🗄️','#6b7280'],'Tous':['🌈','#8b3fd9'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
+const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Archives':['🗄️','#6b7280'],'Tous':['🌈','#8b3fd9'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
 function skin(c=''){
  const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo 3DS':'3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
  const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0a84c6':c==='iOS'?'#62646e':'#8b3fd9';
@@ -55,7 +54,7 @@ function emblem(c=''){const s=skin(c),file=c==='Mobile'?'Mobile':s.short.replace
  return`<div class="tile">${img}${svg}<small>${c==='Mobile'?'Mobile':s.short}</small></div>`}
 const pill=(t,c)=>t?`<span class="pill" style="--p:${c}">${esc(t)}</span>`:'';
 const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a0c','Pas commencé':'#e0283c','Liste de souhaits':'#d9368b','Précommandé':'#8b3fd9','Acheté':'#0a84c6'}[t]||'#6b7280');
-const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${g.favori?'⭐ ':''}${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div><div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
+const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div><div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
 const grid=l=>`<div class="grid">${l.map(row).join('')}</div>`;
 function hero(){const own=live('games').filter(VIEWS['Collection']);const done=own.filter(g=>g.completion==='Terminé').length;
  $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}
@@ -91,6 +90,16 @@ const dlg=$('#dlg');
 const opts=(list,v)=>[...new Set([...list,v??''])].map(o=>`<option ${o===(v??'')?'selected':''}>${esc(o)}</option>`).join('');
 const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><input type="checkbox" name="${name}" value="${esc(o)}" ${v.includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('');
 const label=g=>`${g.titre} — ${g.console||'?'}${g.edition?' ('+g.edition+')':''} #${g.id.slice(-4)}`;
+const PHYSIQUES=['Cartouche','CD','DVD','BD','BD UHD','UMD','Mini DVD - Disque optique Nintendo GameCube','DVD - Disque optique Nintendo Wii','iDensity - Disque optique Nintendo Wii U'];
+const APPLE_SUPPORTS=['App Store','App Store - Apple Arcade'];
+function applyRules(f){
+ const apple=f.console.value==='iOS';
+ for(const i of f.querySelectorAll('[name=formats]')){if(apple)i.checked=i.value==='Numérique';i.parentNode.hidden=apple&&i.value!=='Numérique'}
+ const formats=[...f.querySelectorAll('[name=formats]:checked')].map(i=>i.value);
+ for(const i of f.querySelectorAll('[name=supports]')){
+  const ok=apple?APPLE_SUPPORTS.includes(i.value):formats.includes(PHYSIQUES.includes(i.value)?'Physique':'Numérique');
+  i.disabled=!ok;i.parentNode.hidden=!ok}
+}
 function editGame(id){
  let last={};try{last=JSON.parse(localStorage.getItem('last'))||{}}catch{}
  const g=id?db.games[id]:{statut:'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:['Physique'],...last};
@@ -104,27 +113,26 @@ function editGame(id){
 <label>Statut<select name="statut">${opts(STATUTS,g.statut)}</select></label>
 <label>Édition<input name="edition" value="${esc(g.edition)}"></label>
 <fieldset><legend>Format(s)</legend>${checks('formats',FORMATS,g.formats)}</fieldset>
-<details ${id?'open':''}><summary>Supports, progression, relations…</summary>
 <fieldset><legend>Support(s)</legend>${checks('supports',SUPPORTS,g.supports)}</fieldset>
 <label>Série/univers (séparés par ;)<input name="series" value="${esc((g.series||[]).join('; '))}"></label>
 <label>Complétion<select name="completion">${opts(COMPLETION,g.completion)}</select></label>
 <label>Année de complétion<select name="annee">${opts(ANNEES,g.annee)}</select></label>
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
-<label><input type="checkbox" name="favori" ${g.favori?'checked':''}> Favori</label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
 ${rel('compilation','Compilation')}${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
-<datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist></details>
+<datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
 ${children('compilation','Jeux compilés')}${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
 ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div>`).join('')}<button type="button" id="newdlc">+ DLC</button>`:''}
 <div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':'<button value="again">Enregistrer + suivant</button>'}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
  const f=$('#f');
+ const rules=()=>applyRules(f);f.console.onchange=rules;for(const i of f.querySelectorAll('[name=formats]'))i.onchange=rules;rules();
  f.titre.oninput=()=>{const t=norm(f.titre.value.trim());const d=t?all.filter(x=>norm(x.titre)===t):[];$('#dup').textContent=d.length?'⚠️ Déjà présent : '+d.map(x=>x.console+' ('+x.statut+')').join(', '):''};
  f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f);
   const n={...g,id:id||uid(),_m:Date.now()};
   for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire'])n[k]=d.get(k).trim();
-  n.formats=d.getAll('formats');n.supports=d.getAll('supports');n.favori=d.has('favori');
+  n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
   for(const k of['compilation','origine','substitution']){const v=d.get(k).trim();const hit=all.find(x=>label(x)===v);if(v&&!hit)return alert('Jeu introuvable : choisis-le dans la liste proposée.');n[k]=hit?.id||''}
   db.games[n.id]=n;await save();

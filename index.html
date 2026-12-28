@@ -55,6 +55,8 @@ fieldset input:checked+span{background:var(--ac);border-color:var(--ac);color:#f
 fieldset input:focus-visible+span{outline:3px solid var(--ac2)}
 summary{margin-top:14px;font-weight:700;color:var(--ac);cursor:pointer}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+[hidden]{display:none!important}
+dialog .actions{position:sticky;bottom:-18px;background:var(--bg);padding:10px 0}
 dialog .row{margin-bottom:8px}
 @media(min-width:900px){
  body{display:grid;grid-template-columns:220px 1fr;grid-template-rows:auto auto 1fr}
