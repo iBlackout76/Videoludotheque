@@ -93,7 +93,9 @@ const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><inpu
 const label=g=>`${g.titre} — ${g.console||'?'}${g.edition?' ('+g.edition+')':''} #${g.id.slice(-4)}`;
 const PHYSIQUES=['Cartouche','CD','DVD','BD','BD UHD','UMD','Mini DVD - Disque optique Nintendo GameCube','DVD - Disque optique Nintendo Wii','iDensity - Disque optique Nintendo Wii U'];
 const APPLE_SUPPORTS=['App Store','App Store - Apple Arcade'];
+const SANS_ACHEVEMENT=['PlayStation','PlayStation 2','PlayStation Portable','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Mobile'];
 function applyRules(f){
+ f.achevement.parentNode.hidden=SANS_ACHEVEMENT.includes(f.console.value);
  const apple=f.console.value==='iOS';
  for(const i of f.querySelectorAll('[name=formats]')){if(apple)i.checked=i.value==='Numérique';i.parentNode.hidden=apple&&i.value!=='Numérique'}
  const formats=[...f.querySelectorAll('[name=formats]:checked')].map(i=>i.value);
@@ -137,9 +139,12 @@ function editGame(id){
  const children=(k,t)=>{const s=id?live('games').filter(x=>x[k]===id):[];return s.length?`<h4>${t}</h4>${s.map(row).join('')}`:''};
  const dl=id?live('dlc').filter(d=>d.game===id).sort(cmp):[];
  dlg.innerHTML=`<form id="f"><h3>${id?'Modifier':'Ajout rapide'}</h3>
-<label>Titre<input name="titre" required value="${esc(g.titre)}"></label><div id="dup" class="sub"></div>
-<label>Console<select name="console">${opts(['',...CONSOLES],g.console)}</select></label>
 <label>Statut<select name="statut">${opts(STATUTS,g.statut)}</select></label>
+<label>Titre<input name="titre" required value="${esc(g.titre)}"></label><div id="dup" class="sub"></div>
+<label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>
+<div id="compBox" hidden><p class="sub">La complétion est calculée d'après ces jeux. Choisir « Terminé » les termine tous.</p><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
+${get(g.compilation)?`<p><button type="button" id="back">‹ ${esc(get(g.compilation).titre)}</button></p>`:''}
+<label>Console<select name="console">${opts(['',...CONSOLES],g.console)}</select></label>
 <label>Édition<input name="edition" value="${esc(g.edition)}"></label>
 <fieldset><legend>Format(s)</legend>${checks('formats',FORMATS,g.formats)}</fieldset>
 <fieldset><legend>Support(s)</legend>${checks('supports',SUPPORTS,g.supports)}</fieldset>
@@ -149,9 +154,7 @@ function editGame(id){
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
-<label><input type="checkbox" name="estCompilation" ${(g.estCompilation??(!!id&&live('games').some(x=>x.compilation===id)))?'checked':''}> Compilation</label>
-<div id="compBox" hidden><p class="sub">La complétion est calculée d'après ces jeux. Choisir « Terminé » les termine tous.</p><div id="compList"></div><div class="addline"><input id="compNew" list="jeux" placeholder="Titre d'un jeu de la compilation" aria-label="Titre d'un jeu de la compilation"><button type="button" id="compAdd">Ajouter</button></div></div>
-${get(g.compilation)?`<p><button type="button" id="back">‹ ${esc(get(g.compilation).titre)}</button></p>`:''}${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
+${rel('origine',"Jeu d'origine")}${rel('substitution','Jeu de substitution')}
 <datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
 ${children('origine','Variante(s)')}${children('substitution','Variante(s) de substitution')}
 ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div>`).join('')}<button type="button" id="newdlc">+ DLC</button>`:''}
@@ -169,6 +172,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   const d=new FormData(f);
   const n={...g,id:id||uid(),_m:Date.now()};
   for(const k of['titre','console','statut','edition','completion','annee','achevement','completude','commentaire'])n[k]=d.get(k).trim();
+  if(SANS_ACHEVEMENT.includes(n.console))n.achevement='';
   n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
   n.estCompilation=d.has('estCompilation');
@@ -178,7 +182,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   for(const x of before)if(!kept.some(k=>k.id===x.id))db.games[x.id]={...db.games[x.id],compilation:'',_m:Date.now()};
   for(const k of kept){
    if(k.id){if(db.games[k.id].compilation!==n.id)db.games[k.id]={...db.games[k.id],compilation:n.id,_m:Date.now()}}
-   else{const c={id:uid(),_m:Date.now(),titre:k.titre,console:n.console,statut:n.statut,formats:[...n.formats],supports:[...n.supports],series:[...n.series],edition:'',completion:'Pas commencé',annee:'',achevement:'Pas commencé',completude:'',commentaire:'',compilation:n.id};db.games[c.id]=c}}
+   else{const c={id:uid(),_m:Date.now(),titre:k.titre,console:n.console,statut:n.statut,formats:[...n.formats],supports:[...n.supports],series:[...n.series],edition:'',completion:'Pas commencé',annee:'',achevement:SANS_ACHEVEMENT.includes(n.console)?'':'Pas commencé',completude:'',commentaire:'',compilation:n.id};db.games[c.id]=c}}
   const moved=kept.map(k=>k.id&&all.find(x=>x.id===k.id)?.compilation).filter(x=>x&&x!==n.id);
   if(n.estCompilation)applyComp(n.id,n.completion==='Terminé'&&g.completion!=='Terminé');
   for(const p of[n.compilation,...moved])if(p)applyComp(p);
