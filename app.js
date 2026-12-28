@@ -25,7 +25,6 @@ const VIEWS={
  'Complétion':g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service','','2014'].includes(g.annee||''),
  'Pas commencé':g=>g.completion==='Pas commencé'&&g.statut==='Dans la collection'&&!get(g.origine),
  'Archives':g=>g.statut==='Archivé',
- 'Tous':()=>true,
  'Répartition':g=>!get(g.compilation)&&(g.supports||[]).some(s=>SUPPORTS.includes(s)&&!CHART_EXCLUDED.includes(s))&&!['Jeu service','Archivé'].includes(g.completion)&&g.statut==='Dans la collection',
  'DLC':null,'Réglages':null};
 for(const[name,f]of Object.entries(VIEWS))if(f&&name!=='Complétion')VIEWS[name]=g=>!get(g.compilation)&&f(g);
@@ -34,7 +33,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cmp=(a,b)=>a.titre.localeCompare(b.titre,'fr',{numeric:true});
 const norm=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Archives':['🗄️','#6b7280'],'Tous':['🌈','#8b3fd9'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
+const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Archives':['🗄️','#6b7280'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
 function skin(c=''){
  const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo 3DS':'3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
  const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0a84c6':c==='iOS'?'#62646e':'#8b3fd9';
@@ -58,11 +57,15 @@ const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a
 const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div><div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
 const grid=l=>`<div class="grid">${l.map(row).join('')}</div>`;
 function hero(){const own=live('games').filter(VIEWS['Collection']);const done=own.filter(g=>g.completion==='Terminé').length;
- $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}
+ $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')+formatChart()}
+function formatChart(){
+ const l=live('games').filter(VIEWS['Répartition']);
+ const n=['Physique','Numérique'].map(f=>[f,l.filter(g=>g.formats?.includes(f)).length]),max=Math.max(1,...n.map(x=>x[1]));
+ return`<button type="button" id="chart" class="${view==='Répartition'?'on':''}" aria-label="Répartition par console">${n.map(([f,v])=>`<span class="hrow"><span>${f}</span><span class="track"><i style="width:${v/max*100}%"></i></span><b>${v}</b></span>`).join('')}<small>Détail par console ›</small></button>`}
 
 function render(){
  hero();
- $('#nav').innerHTML=Object.keys(VIEWS).map(v=>`<button data-v="${v}" class="${v===view?'on':''}" style="--c:${ICONS[v][1]}">${ICONS[v][0]} ${v}</button>`).join('');
+ $('#nav').innerHTML=Object.keys(VIEWS).filter(v=>v!=='Répartition').map(v=>`<button data-v="${v}" class="${v===view?'on':''}" style="--c:${ICONS[v][1]}">${ICONS[v][0]} ${v}</button>`).join('');
  const c=$('#fc').value;
  $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
@@ -264,6 +267,7 @@ function settings(m){
  $('#imp').onchange=async e=>{try{merge(db,JSON.parse(await e.target.files[0].text()));await save();autoSync();say('Fusion terminée.')}catch{say('Fichier invalide.')}};
 }
 
+$('#stats').onclick=e=>{if(e.target.closest('#chart')){view=view==='Répartition'?'Collection':'Répartition';limit=100;render()}};
 $('#nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;limit=100;render()}};
 $('#q').oninput=$('#fc').onchange=()=>{limit=100;render()};
 $('#add').onclick=()=>editGame();
