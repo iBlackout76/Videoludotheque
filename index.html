@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#6b4fbb">
+<title>Vidéoludothèque</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#fff;--fg:#222;--mut:#777;--line:#ddd;--card:#f6f5f8;--ac:#6b4fbb}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#eee;--mut:#999;--line:#333;--card:#242424;--ac:#a68cf0}}
+*{box-sizing:border-box}body{margin:0;font:16px -apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--fg);padding:env(safe-area-inset-top) env(safe-area-inset-right) 90px env(safe-area-inset-left)}
+header{position:sticky;top:0;background:var(--bg);padding:8px 12px;border-bottom:1px solid var(--line);z-index:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer;white-space:nowrap}.on,.primary{background:var(--ac);color:#fff}
+.filters{display:flex;gap:6px}.filters>*{min-width:0;flex:1}
+main{padding:0 12px;max-width:900px;margin:auto}
+.row{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.sub{color:var(--mut);font-size:13px}
+#add{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;font-size:30px;padding:0}
+dialog{width:min(560px,96vw);max-height:92dvh;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{display:block;margin:10px 0 3px;font-size:13px;color:var(--mut)}label>input:not([type=checkbox]),label>select,label>textarea{display:block;width:100%;color:var(--fg);font-size:16px}
+fieldset{border:1px solid var(--line);border-radius:8px}fieldset label{display:inline-block;margin:4px 10px 4px 0;color:var(--fg)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--card)}.bar i{display:block}
+</style>
+</head>
+<body>
+<header><nav id="nav"></nav>
+<div class="filters"><input id="q" type="search" placeholder="Rechercher"><select id="fc"></select></div></header>
+<main id="main"></main>
+<button id="add" class="primary" aria-label="Ajouter">+</button>
+<dialog id="dlg"></dialog>
+<script src="app.js"></script>
+</body></html>
