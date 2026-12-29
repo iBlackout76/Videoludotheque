@@ -1,4 +1,4 @@
-# Vidéoludothèque
+# GDex
 
 ## Mise en ligne (GitHub Pages)
 1. Crée un dépôt pour l'application (public si ton compte GitHub est gratuit) et envoie tous ces fichiers à la racine.
