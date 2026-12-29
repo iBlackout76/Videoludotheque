@@ -62,6 +62,12 @@ fieldset input:focus-visible+span{outline:3px solid var(--ac2)}
 summary{margin-top:14px;font-weight:700;color:var(--ac);cursor:pointer}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 [hidden]{display:none!important}
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior:none}
+body.lock{position:fixed;left:0;right:0;overflow:hidden}
+dialog{overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}dialog::backdrop{touch-action:none}
+main{min-width:0;touch-action:pan-y pinch-zoom}
+input[type=file]{width:100%;max-width:100%;min-width:0}
+#msg{overflow-wrap:anywhere}
 .view .head{display:flex;gap:12px;align-items:center}.view .head h3{margin:0;outline:0}
 .view dl{background:var(--card);border-radius:16px;padding:4px 14px}.view dl div{padding:9px 0;border-bottom:1px solid var(--line)}.view dl div:last-child{border:0}
 .view dt{font-size:12px;font-weight:600;color:var(--mut)}.view dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

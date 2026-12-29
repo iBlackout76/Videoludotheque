@@ -104,6 +104,22 @@ function chart(m,l){
 
 /* ---------- formulaires ---------- */
 const dlg=$('#dlg');
+let curView=null,trail=[],lockY=0;const tabTrail=[];
+// bloque l'arrière-plan tant qu'une fiche est ouverte (nécessaire sur iOS)
+new MutationObserver(()=>{const b=document.body;
+ if(dlg.open&&!b.classList.contains('lock')){lockY=scrollY;b.style.top=-lockY+'px';b.classList.add('lock')}
+ else if(!dlg.open&&b.classList.contains('lock')){b.classList.remove('lock');b.style.top='';scrollTo(0,lockY);curView=null;trail=[]}
+}).observe(dlg,{attributes:true,attributeFilter:['open']});
+function goBack(){
+ if(!dlg.open){const v=tabTrail.pop();if(v){view=v;limit=100;render();scrollTo(0,0)}return}
+ const f=$('#f');
+ if(f){if(dlg.dataset.dirty&&!confirm('Quitter sans enregistrer les modifications ?'))return;$('#close').click();return}
+ const p=trail.pop();p&&get(p)?viewGame(p,true):dlg.close()}
+let touch=null;
+addEventListener('touchstart',e=>{const t=e.touches[0];
+ touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+addEventListener('touchend',e=>{if(!touch)return;const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=Math.abs(t.clientY-touch.y);
+ if(dx>80&&dy<dx*0.5&&Date.now()-touch.at<700){e.preventDefault();goBack()}touch=null},{passive:false});
 const opts=(list,v)=>[...new Set([...list,v??''])].map(o=>`<option ${o===(v??'')?'selected':''}>${esc(o)}</option>`).join('');
 const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><input type="checkbox" name="${name}" value="${esc(o)}" ${v.includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('');
 const label=g=>`${g.titre} — ${g.console||'?'}${g.edition?' ('+g.edition+')':''} #${g.id.slice(-4)}`;
@@ -144,12 +160,14 @@ function setupComp(f,before,all){
  let dirty=false;f.addEventListener('input',()=>dirty=true);
  list.onclick=e=>{const o=e.target.closest('[data-open]');
   if(o){if((dirty||items.length!==before.length||items.some(k=>!k.id))&&!confirm('Quitter sans enregistrer les modifications ?'))return;return viewGame(o.dataset.open)}
-  const b=e.target.closest('[data-rm]');if(b){items.splice(+b.dataset.rm,1);draw()}};
+  const b=e.target.closest('[data-rm]');if(b){items.splice(+b.dataset.rm,1);dlg.dataset.dirty='1';draw()}};
  const show=()=>box.hidden=!f.estCompilation.checked;
  f.estCompilation.onchange=show;show();draw();
  return{items,add}}
-function viewGame(id){
+function viewGame(id,isBack){
  const g=get(id);if(!g)return;
+ if(!isBack&&dlg.open&&curView&&curView!==id)trail.push(curView);
+ curView=id;
  const name=k=>get(g[k])?.titre;
  const fields=[['Statut',g.statut],['Console',g.console],['Édition',g.edition],['Format(s)',(g.formats||[]).join(', ')],['Support(s)',(g.supports||[]).join(', ')],['Série/univers',(g.series||[]).join(', ')],['Complétion',g.completion],['Année de complétion',g.annee],['Achèvement',g.achevement],["Année d'achèvement",g.anneeAch],['Complétude',g.completude],['Commentaire(s)',g.commentaire],["Jeu d'origine",name('origine')],['Jeu de substitution',name('substitution')]].filter(x=>x[1]);
  const block=(k,t)=>{const s=live('games').filter(x=>x[k]===id).sort(cmp);return s.length?`<h4>${t}</h4>${grid(s)}`:''};
@@ -198,6 +216,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
  dlg.scrollTop=0;
  dlg.querySelector('h3').focus({preventScroll:true});
  const f=$('#f');
+ delete dlg.dataset.dirty;f.oninput=()=>dlg.dataset.dirty='1';
  const rules=()=>applyRules(f);f.console.onchange=rules;for(const i of f.querySelectorAll('[name=formats]'))i.onchange=rules;rules();
  const before=id?live('games').filter(x=>x.compilation===id).sort(cmp):[];
  const comp=setupComp(f,before,all);
@@ -232,6 +251,7 @@ function editDlc(id,game){
  const d=id?db.dlc[id]:{game};
  dlg.innerHTML=`<form id="f"><h3 tabindex="-1" autofocus>DLC — ${esc(get(d.game)?.titre)}</h3><label>Titre du DLC<input name="titre" required value="${esc(d.titre)}"></label><label><input type="checkbox" name="possede" ${d.possede?'checked':''}> Possession</label><div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':''}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
+ delete dlg.dataset.dirty;$('#f').oninput=()=>dlg.dataset.dirty='1';
  const f=$('#f'),done=async r=>{db.dlc[r.id]=r;await save();dlg.close();render();autoSync()};
  f.onsubmit=e=>{e.preventDefault();done({...d,id:id||uid(),titre:f.titre.value.trim(),possede:f.possede.checked,_m:Date.now()})};
  $('#close').onclick=()=>dlg.close();
@@ -300,8 +320,8 @@ function settings(m){
  $('#imp').onchange=async e=>{try{merge(db,JSON.parse(await e.target.files[0].text()));await save();autoSync();say('Fusion terminée.')}catch{say('Fichier invalide.')}};
 }
 
-$('#stats').onclick=e=>{if(e.target.closest('#chart')){view=view==='Répartition'?'Collection':'Répartition';limit=100;render()}};
-$('#nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;limit=100;render()}};
+$('#stats').onclick=e=>{if(e.target.closest('#chart')){tabTrail.push(view);view=view==='Répartition'?'Collection':'Répartition';limit=100;render()}};
+$('#nav').onclick=e=>{const v=e.target.dataset.v;if(v&&v!==view){tabTrail.push(view);view=v;limit=100;render()}};
 $('#q').oninput=$('#fc').onchange=()=>{limit=100;render()};
 $('#add').onclick=()=>editGame();
 for(const el of[$('#main'),dlg])el.addEventListener('click',e=>{if(e.target.id==='more'){limit+=200;return render()}const g=e.target.closest('[data-id]'),d=e.target.closest('[data-dlc]');if(g)viewGame(g.dataset.id);else if(d)editDlc(d.dataset.dlc)});
