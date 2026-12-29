@@ -1,5 +1,8 @@
 'use strict';
-const CONSOLES=['PlayStation','PlayStation 2','PlayStation 3','PlayStation 4','PlayStation 5','PlayStation Portable','PlayStation Vita','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Xbox 360','Windows','iOS','Mobile'];
+const CONSOLES=['PlayStation','PlayStation 2','PlayStation 3','PlayStation 4','PlayStation 5','PlayStation Portable','PlayStation Vita','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo DSi','Nintendo 3DS','New Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Xbox 360','Windows','iOS','Mobile'];
+// consoles regroupées : filtre et répartition sous la console principale
+const GROUPE={'Nintendo DSi':'Nintendo DS','New Nintendo 3DS':'Nintendo 3DS'};
+const famille=c=>GROUPE[c]||c;
 const STATUTS=['Dans la collection','Liste de souhaits','Précommandé','Acheté','Archivé'];
 const COMPLETION=['Pas commencé','En cours','Partiellement','Terminé','Jeu service','Archivé'];
 const ACHEV=['Pas commencé','En cours','Partiellement','Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations','Voir les jeux compilés',"Pas d'achèvement"];
@@ -39,7 +42,7 @@ const cmp=(a,b)=>a.titre.localeCompare(b.titre,'fr',{numeric:true});
 const norm=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Archives':['🗄️','#6b7280'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
 function skin(c=''){
- const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo 3DS':'3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
+ const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo DSi':'DSi','Nintendo 3DS':'3DS','New Nintendo 3DS':'New 3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
  const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0f8f6b':c==='iOS'?'#62646e':'#8b3fd9';
  return{short,color}}
 const ART={
@@ -50,7 +53,7 @@ const ART={
  dual:'<rect x="4" y="2" width="16" height="9" rx="1.5"/><rect x="4" y="13" width="16" height="9" rx="1.5"/><path d="M9 15.5h6v4H9z"/>',
  pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 16v5"/>',
  phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'};
-const KIND={'PlayStation Portable':'wide','PlayStation Vita':'wide','Game Boy':'hand','Game Boy Color':'hand','Game Boy Advance':'wide','Nintendo DS':'dual','Nintendo 3DS':'dual','Nintendo 64':'cart','Nintendo Switch':'wide','Nintendo Switch 2':'wide','Windows':'pc','iOS':'phone','Mobile':'phone'};
+const KIND={'PlayStation Portable':'wide','PlayStation Vita':'wide','Game Boy':'hand','Game Boy Color':'hand','Game Boy Advance':'wide','Nintendo DS':'dual','Nintendo DSi':'dual','Nintendo 3DS':'dual','New Nintendo 3DS':'dual','Nintendo 64':'cart','Nintendo Switch':'wide','Nintendo Switch 2':'wide','Windows':'pc','iOS':'phone','Mobile':'phone'};
 const noLogo=new Set();
 function emblem(c=''){const s=skin(c),file=c==='Mobile'?'Mobile':s.short.replace(/\W/g,'');
  const svg=`<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[KIND[c]||'disc']}</svg>`;
@@ -71,7 +74,7 @@ function render(){
  hero();
  $('#nav').innerHTML=Object.keys(VIEWS).filter(v=>v!=='Répartition').map(v=>`<button data-v="${v}" class="${v===view?'on':''}" style="--c:${ICONS[v][1]}">${ICONS[v][0]} ${v}</button>`).join('');
  const c=$('#fc').value;
- $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
+ $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.filter(x=>!GROUPE[x]).map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
  if(view==='Réglages')return settings(m);
  const q=norm($('#q').value);
@@ -86,7 +89,7 @@ function render(){
  m.innerHTML=h;
 }
 const more=n=>n>limit?'<p><button id="more">Afficher plus</button></p>':'';
-const inConsole=(g,c)=>g.console===c;
+const inConsole=(g,c)=>famille(g.console)===c;
 function calendar(l){
  const by={},put=(y,g,mark)=>{const b=by[y]??=new Map();b.set(g.id,{g,marks:(b.get(g.id)?.marks||'')+mark})};
  for(const g of l){if(isDone(g))put(g.annee||'À renseigner',g,'🏁');if(isAch(g))put(g.anneeAch||'À renseigner',g,'🏆')}
@@ -97,7 +100,7 @@ function calendar(l){
   return`<details data-y="${esc(y)}" ${openYears.has(y)?'open':''}><summary><b>${esc(y)}</b><span>🏁 ${n('🏁')} · 🏆 ${n('🏆')}</span></summary><div class="grid">${items.map(x=>row(x.g).replace('<div class="name">',()=>'<div class="name">'+x.marks+' ')).join('')}</div></details>`}).join('')+'</div>'}
 $('#main').addEventListener('toggle',e=>{const y=e.target.dataset?.y;if(y)e.target.open?openYears.add(y):openYears.delete(y)},true);
 function chart(m,l){
- const by={};for(const g of l){const o=by[g.console||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
+ const by={};for(const g of l){const o=by[famille(g.console)||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
   m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--phy)">■</b> Physique · <b style="color:var(--num)">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="stat"><div style="display:flex;gap:10px;align-items:center;--k:${skin(k).color}">${emblem(k==='(sans)'?'':k)}<b>${esc(k)}</b></div> <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/(o.p+o.n||1)*100}%;background:var(--phy)"></i><i style="width:${o.n/(o.p+o.n||1)*100}%;background:var(--num)"></i></div></div>`).join('');
 }
 
@@ -124,7 +127,7 @@ const checks=(name,list,v=[])=>[...new Set([...list,...v])].map(o=>`<label><inpu
 const label=g=>`${g.titre} — ${g.console||'?'}${g.edition?' ('+g.edition+')':''} #${g.id.slice(-4)}`;
 const PHYSIQUES=['Cartouche','CD','DVD','BD','BD UHD','UMD','Mini DVD - Disque optique Nintendo GameCube','DVD - Disque optique Nintendo Wii','iDensity - Disque optique Nintendo Wii U'];
 const APPLE_SUPPORTS=['App Store','App Store - Apple Arcade'];
-const SANS_ACHEVEMENT=['PlayStation','PlayStation 2','PlayStation Portable','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Mobile'];
+const SANS_ACHEVEMENT=['PlayStation','PlayStation 2','PlayStation Portable','Game Boy','Game Boy Color','Game Boy Advance','Nintendo DS','Nintendo DSi','Nintendo 3DS','New Nintendo 3DS','Nintendo 64','Nintendo GameCube','Wii','Wii U','Nintendo Switch','Nintendo Switch 2','Mobile'];
 function applyRules(f){
  f.anneeAch.parentNode.hidden=f.achevement.parentNode.hidden=SANS_ACHEVEMENT.includes(f.console.value);
  const apple=f.console.value==='iOS';
