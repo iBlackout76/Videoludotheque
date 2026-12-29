@@ -22,3 +22,8 @@ Le jeton reste dans le stockage local de l'appareil. En cas de modification du m
 
 ## Non repris de Notion
 Images, icônes et fichiers joints ; la Complétude est conservée sous forme de texte.
+
+## Tes propres logos (facultatif)
+Ajoute à la racine du dépôt un dossier `logos` contenant des PNG nommés :
+PS1, PS2, PS3, PS4, PS5, PSP, Vita, GB, GBC, GBA, DS, 3DS, N64, GC, Wii, WiiU, NSW, NSW2, 360, PC, iOS, Mobile (+ `.png`, majuscules respectées).
+Sans image, le pictogramme par défaut s'affiche.
