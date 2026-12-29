@@ -58,14 +58,14 @@ function emblem(c=''){const s=skin(c),file=c==='Mobile'?'Mobile':s.short.replace
  return`<div class="tile">${img}${svg}<small>${c==='Mobile'?'Mobile':s.short}</small></div>`}
 const pill=(t,c)=>t?`<span class="pill" style="--p:${c}">${esc(t)}</span>`:'';
 const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a0c','Pas commencé':'#e0283c','Liste de souhaits':'#d9368b','Précommandé':'#8b3fd9','Acheté':'#0a84c6'}[t]||'#6b7280');
-const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div>${get(g.compilation)?`<div class="sub">📦 Fait partie de : ${esc(get(g.compilation).titre)}</div>`:''}<div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#6d4aff':'#a5672c')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
+const row=g=>{const s=skin(g.console);return`<div class="row" data-id="${esc(g.id)}" style="--k:${s.color}">${emblem(g.console)}<div class="info"><div class="name">${esc(g.titre)}</div><div class="sub">${esc([g.console,g.edition].filter(Boolean).join(' · '))}</div>${get(g.compilation)?`<div class="sub">📦 Fait partie de : ${esc(get(g.compilation).titre)}</div>`:''}<div class="pills">${pill(g.completion,tone(g.completion))}${(g.formats||[]).map(f=>pill(f,f==='Physique'?'#f2b355':'#7d8ea6')).join('')}${g.statut!=='Dans la collection'?pill(g.statut,tone(g.statut)):''}${/Trophée|Tous|Toutes/.test(g.achevement||'')?pill('🏆 '+g.achevement,'#b58400'):''}</div></div></div>`};
 const grid=l=>`<div class="grid">${l.map(row).join('')}</div>`;
 function hero(){const own=live('games').filter(VIEWS['Collection']);const done=own.filter(g=>g.completion==='Terminé').length;
  $('#stats').innerHTML=[[own.length,'dans la collection'],[own.length?Math.round(done/own.length*100)+' %':'0 %','terminés'],[live('games').filter(VIEWS['Souhaits']).length,'souhaits']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')+formatChart()}
 function formatChart(){
  const l=live('games').filter(VIEWS['Répartition']);
  const n=['Physique','Numérique'].map(f=>[f,l.filter(g=>g.formats?.includes(f)).length]),max=Math.max(1,...n.map(x=>x[1]));
- return`<button type="button" id="chart" class="${view==='Répartition'?'on':''}" aria-label="Répartition par console">${n.map(([f,v])=>`<span class="hrow"><span>${f}</span><span class="track"><i style="width:${v/max*100}%"></i></span><b>${v}</b></span>`).join('')}<small>Détail par console ›</small></button>`}
+ return`<button type="button" id="chart" class="${view==='Répartition'?'on':''}" aria-label="Répartition par console">${n.map(([f,v])=>`<span class="hrow ${f==='Numérique'?'num':''}"><span>${f}</span><span class="track"><i style="width:${v/max*100}%"></i></span><b>${v}</b></span>`).join('')}<small>Détail par console ›</small></button>`}
 
 function render(){
  hero();
@@ -98,8 +98,7 @@ function calendar(l){
 $('#main').addEventListener('toggle',e=>{const y=e.target.dataset?.y;if(y)e.target.open?openYears.add(y):openYears.delete(y)},true);
 function chart(m,l){
  const by={};for(const g of l){const o=by[g.console||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
- const max=Math.max(1,...Object.values(by).map(o=>o.p+o.n));
- m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--ac)">■</b> Physique · <b style="color:#b5835a">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="stat"><div style="display:flex;gap:10px;align-items:center;--k:${skin(k).color}">${emblem(k==='(sans)'?'':k)}<b>${esc(k)}</b></div> <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/max*100}%;background:var(--ac)"></i><i style="width:${o.n/max*100}%;background:#b5835a"></i></div></div>`).join('');
+  m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--phy)">■</b> Physique · <b style="color:var(--num)">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="stat"><div style="display:flex;gap:10px;align-items:center;--k:${skin(k).color}">${emblem(k==='(sans)'?'':k)}<b>${esc(k)}</b></div> <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/(o.p+o.n||1)*100}%;background:var(--phy)"></i><i style="width:${o.n/(o.p+o.n||1)*100}%;background:var(--num)"></i></div></div>`).join('');
 }
 
 /* ---------- formulaires ---------- */
