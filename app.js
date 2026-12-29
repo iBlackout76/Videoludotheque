@@ -63,8 +63,7 @@ const pill=(t,c)=>t?`<span class="pill" style="--p:${c}">${esc(t)}</span>`:'';
 const tone=t=>({'Terminé':'#16a34a','En cours':'#ea8a0c','Partiellement':'#ea8a0c','Pas commencé':'#e0283c','Liste de souhaits':'#d9368b','Précommandé':'#8b3fd9','Acheté':'#0a84c6'}[t]||'#6b7280');
 // plusieurs consoles (g.consoles) et versions liées (g.groupe)
 const consolesOf=g=>g.consoles?.length>1?g.consoles:[g.console||''];
-const court=c=>({'PlayStation Portable':'PSP','PlayStation Vita':'PS Vita'}[c]||c);
-const consTxt=g=>g.consoles?.length>1?g.consoles.map(court).join(' · '):g.console||'';
+const consTxt=g=>g.consoles?.length>1?g.consoles.join(' · '):g.console||'';
 function emblemG(g){const l=consolesOf(g);if(l.length<2)return emblem(g.console);
  const f=$('#fc').value,hit=f&&l.find(x=>famille(x)===f);if(hit)return emblem(hit);
  if(!l.every(x=>x.startsWith('PlayStation')))return emblem(l[0]);
@@ -194,7 +193,7 @@ function viewGame(id,isBack){
  dlg.innerHTML=`<div class="view" style="--k:${skin(g.console).color}"><div class="head">${emblemG(g)}<h3 tabindex="-1" autofocus>${esc(g.titre)}</h3></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
 <dl>${fields.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-${block('compilation','Jeux de la compilation')}${versionsDe(id).length?`<h4>Autres version(s)</h4>${grid(versionsDe(id))}`:''}
+${block('compilation','Jeux de la compilation')}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
 ${dl.length?`<h4>DLC</h4>${dl.map(d=>`<p>${d.possede?'✅':'⬜️'} ${esc(d.titre)}</p>`).join('')}`:''}
 <div class="actions"><button type="button" id="edit" class="primary">Modifier</button><button type="button" id="close">Fermer</button></div></div>`;
  if(!dlg.open)dlg.showModal();
@@ -226,7 +225,7 @@ ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait p
 <label>Année d'achèvement<select name="anneeAch">${opts(ANNEES_ACH,g.anneeAch)}</select></label>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
-<label for="verNew">Autres version(s)</label><div id="verList"></div><div class="addline"><input id="verNew" list="jeux" placeholder="Chercher une autre version" aria-label="Chercher une autre version"><button type="button" id="verAdd">Ajouter</button></div>
+<label for="verNew">Variante(s)</label><div id="verList"></div><div class="addline"><input id="verNew" list="jeux" placeholder="Chercher une variante" aria-label="Chercher une variante"><button type="button" id="verAdd">Ajouter</button></div>
 <datalist id="jeux">${all.map(x=>`<option value="${esc(label(x))}">`).join('')}</datalist>
 ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div>`).join('')}<button type="button" id="newdlc">+ DLC</button>`:''}
 <div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':'<button value="again">Enregistrer + suivant</button>'}<button type="button" id="close">Fermer</button></div></form>`;
