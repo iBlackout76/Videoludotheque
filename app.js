@@ -40,7 +40,7 @@ const norm=s=>String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLower
 const ICONS={'Collection':['📚','#6d4aff'],'Souhaits':['💖','#d9368b'],'Complétion':['🏁','#14945f'],'Pas commencé':['⏳','#c96a0a'],'Archives':['🗄️','#6b7280'],'Répartition':['📊','#0b84a5'],'DLC':['🧩','#d9560b'],'Réglages':['⚙️','#54516b']};
 function skin(c=''){
  const short={'PlayStation':'PS1','PlayStation 2':'PS2','PlayStation 3':'PS3','PlayStation 4':'PS4','PlayStation 5':'PS5','PlayStation Portable':'PSP','PlayStation Vita':'Vita','Game Boy':'GB','Game Boy Color':'GBC','Game Boy Advance':'GBA','Nintendo DS':'DS','Nintendo 3DS':'3DS','Nintendo 64':'N64','Nintendo GameCube':'GC','Wii':'Wii','Wii U':'Wii U','Nintendo Switch':'NSW','Nintendo Switch 2':'NSW2','Xbox 360':'360','Windows':'PC','iOS':'iOS','Mobile':'📱'}[c]||'?';
- const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0a84c6':c==='iOS'?'#62646e':'#8b3fd9';
+ const color=c.startsWith('PlayStation')?'#1f5fd6':/^(Game Boy|Nintendo|Wii)/.test(c)?'#e0283c':c.startsWith('Xbox')?'#178a2e':c==='Windows'?'#0f8f6b':c==='iOS'?'#62646e':'#8b3fd9';
  return{short,color}}
 const ART={
  disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
