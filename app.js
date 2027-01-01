@@ -89,17 +89,17 @@ function render(){
  const c=$('#fc').value;
  $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.filter(x=>!GROUPE[x]).map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
- if(view==='Réglages')return settings(m);
+ if(view==='Réglages'){settings(m);if(tabTrail.length)m.insertAdjacentHTML('afterbegin',BACK);return}
  const q=norm($('#q').value);
  if(view==='DLC'){
   const l=live('dlc').map(d=>({...d,jeu:get(d.game)})).filter(d=>norm(d.titre+' '+(d.jeu?.titre||'')).includes(q)&&(!c||inConsole(d.jeu||{},c))).sort(cmp);
-  m.innerHTML=`<p class="sub">${l.length} DLC</p><div class="grid">`+l.slice(0,limit).map(d=>`<div class="row" data-dlc="${esc(d.id)}"><div class="info"><div class="name">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div><div class="sub">${esc(d.jeu?[d.jeu.titre,consTxt(d.jeu)].join(' · '):'')}</div></div></div>`).join('')+'</div>'+more(l.length);return}
+  m.innerHTML=`<p class="sub">${l.length} DLC</p><div class="grid">`+l.slice(0,limit).map(d=>`<div class="row" data-dlc="${esc(d.id)}"><div class="info"><div class="name">${d.possede?'✅':'⬜️'} ${esc(d.titre)}</div><div class="sub">${esc(d.jeu?[d.jeu.titre,consTxt(d.jeu)].join(' · '):'')}</div></div></div>`).join('')+'</div>'+more(l.length);if(tabTrail.length)m.insertAdjacentHTML('afterbegin',BACK);return}
  const l=live('games').filter(g=>VIEWS[view](g)&&(!c||inConsole(g,c))&&norm([g.titre,...(g.series||[]),...live('games').filter(x=>x.compilation===g.id).map(x=>x.titre)].join(' ')).includes(q)).sort(cmp);
- if(view==='Répartition')return chart(m,l);
+ if(view==='Répartition'){chart(m,l);if(tabTrail.length)m.insertAdjacentHTML('afterbegin',BACK);return}
  let h=`<p class="sub">${l.length} jeu(x)</p>`;
  if(view==='Complétion')h+=calendar(l);
  else h+=grid(l.slice(0,limit))+more(l.length);
- m.innerHTML=h;
+ m.innerHTML=(tabTrail.length?BACK:'')+h;
 }
 const more=n=>n>limit?'<p><button id="more">Afficher plus</button></p>':'';
 const inConsole=(g,c)=>consolesOf(g).some(x=>famille(x)===c);
@@ -129,7 +129,9 @@ function goBack(){
  if(!dlg.open){const v=tabTrail.pop();if(v){view=v;limit=100;render();scrollTo(0,0)}return}
  const f=$('#f');
  if(f){if(dlg.dataset.dirty&&!confirm('Quitter sans enregistrer les modifications ?'))return;$('#close').click();return}
- const p=trail.pop();p&&get(p)?viewGame(p,true):dlg.close()}
+ let p;while((p=trail.pop())&&(p===curView||!get(p)));p?viewGame(p,true):dlg.close()}
+dlg.addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
+$('#main').addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
 let touch=null;
 addEventListener('touchstart',e=>{const t=e.touches[0];
  touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
@@ -183,6 +185,11 @@ function setupComp(f,before,all){
  const show=()=>box.hidden=!f.estCompilation.checked;
  f.estCompilation.onchange=show;show();draw();
  return{items,add}}
+// séries : jeux possédés partageant la même série (souhaits exclus)
+const BACK='<button type="button" class="back">‹ Retour</button>';
+const nomsSeries=()=>{const m=new Map();for(const g of live('games'))for(const x of g.series||[])if(!m.has(norm(x)))m.set(norm(x),x);return m};
+const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),l=live('games').filter(x=>x.id!==g.id&&x.statut!=='Liste de souhaits'&&(x.series||[]).some(y=>norm(y)===k)).sort(cmp);
+ return l.length?`<h4>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</h4>${grid(l)}`:''}).join('');
 function viewGame(id,isBack){
  const g=get(id);if(!g)return;
  if(!isBack&&dlg.open&&curView&&curView!==id)trail.push(curView);
@@ -190,11 +197,12 @@ function viewGame(id,isBack){
  const fields=[['Statut',g.statut],['Console',consTxt(g)],['Édition',g.edition],['Format(s)',(g.formats||[]).join(', ')],['Support(s)',(g.supports||[]).join(', ')],['Série/univers',(g.series||[]).join(', ')],['Complétion',g.completion],['Année de complétion',g.annee],['Achèvement',g.achevement],["Année d'achèvement",g.anneeAch],['Complétude',g.completude],['Commentaire(s)',g.commentaire]].filter(x=>x[1]);
  const block=(k,t)=>{const s=live('games').filter(x=>x[k]===id).sort(cmp);return s.length?`<h4>${t}</h4>${grid(s)}`:''};
  const dl=live('dlc').filter(d=>d.game===id).sort(cmp);
- dlg.innerHTML=`<div class="view" style="--k:${skin(g.console).color}"><div class="head">${emblemG(g)}<h3 tabindex="-1" autofocus>${esc(g.titre)}</h3></div>
+ dlg.innerHTML=`<div class="view" style="--k:${skin(g.console).color}">${BACK}<div class="head">${emblemG(g)}<h3 tabindex="-1" autofocus>${esc(g.titre)}</h3></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
 <dl>${fields.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 ${block('compilation','Jeux de la compilation')}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
 ${dl.length?`<h4>DLC</h4>${dl.map(d=>`<p>${d.possede?'✅':'⬜️'} ${esc(d.titre)}</p>`).join('')}`:''}
+${blocsSeries(g)}
 <div class="actions"><button type="button" id="edit" class="primary">Modifier</button><button type="button" id="close">Fermer</button></div></div>`;
  if(!dlg.open)dlg.showModal();
  dlg.scrollTop=0;dlg.querySelector('h3').focus({preventScroll:true});
@@ -206,7 +214,7 @@ function editGame(id){
  const g=id?db.games[id]:{statut:view==='Souhaits'?'Liste de souhaits':'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:[]};
  const all=live('games').filter(x=>x.id!==id).sort(cmp);
  const dl=id?live('dlc').filter(d=>d.game===id).sort(cmp):[];
- dlg.innerHTML=`<form id="f"><h3 tabindex="-1" autofocus>${id?'Modifier':'Ajout rapide'}</h3>
+ dlg.innerHTML=`<form id="f">${BACK}<h3 tabindex="-1" autofocus>${id?'Modifier':'Ajout rapide'}</h3>
 <label>Statut<select name="statut">${opts(STATUTS,g.statut)}</select></label>
 <label>Titre<input name="titre" required value="${esc(g.titre)}"></label><div id="dup" class="sub"></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
@@ -218,7 +226,7 @@ ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait p
 <label>Édition<input name="edition" value="${esc(g.edition)}"></label>
 <fieldset><legend>Format(s)</legend>${checks('formats',FORMATS,g.formats)}</fieldset>
 <fieldset><legend>Support(s)</legend>${checks('supports',SUPPORTS,g.supports)}</fieldset>
-<label>Série/univers (séparés par ;)<input name="series" value="${esc((g.series||[]).join('; '))}"></label>
+<label>Série/univers (séparés par ;)<input name="series" list="seriesList" autocomplete="off" value="${esc((g.series||[]).join('; '))}"></label><datalist id="seriesList"></datalist>
 <label>Complétion<select name="completion">${opts(COMPLETION,g.completion)}</select></label>
 <label>Année de complétion<select name="annee">${opts(ANNEES,g.annee)}</select></label>
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
@@ -239,6 +247,9 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   if(f.multi.checked){for(const i of boxes)if(i.value===f.console.value)i.checked=true}
   else{const first=boxes.find(i=>i.checked);if(first)f.console.value=first.value}rules()};
  rules();
+ const noms=[...nomsSeries().values()].sort((a,b)=>a.localeCompare(b,'fr'));
+ const suggere=()=>{const v=f.series.value,i=v.lastIndexOf(';'),debut=i<0?'':v.slice(0,i+1)+' ';$('#seriesList').innerHTML=noms.map(x=>`<option value="${esc(debut+x)}">`).join('')};
+ f.series.addEventListener('input',suggere);suggere();
  const old=id?versionsDe(id).map(x=>x.id):[];let vers=[...old];
  const drawVer=()=>{$('#verList').innerHTML=vers.map(v=>`<div class="chip"><button type="button" class="open" data-open="${esc(v)}">${esc(label(get(v)).replace(/ #\w+$/,''))} ›</button><button type="button" data-rm="${esc(v)}" aria-label="Retirer">✕</button></div>`).join('')};
  const addVer=()=>{const v=$('#verNew').value.trim();if(!v)return true;const hit=all.find(x=>label(x)===v);
@@ -263,7 +274,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   const cons=consolesForm(f);n.console=cons[0]||'';n.consoles=cons.length>1?cons:[];
   n.formats=d.getAll('formats');n.supports=d.getAll('supports');
   if(sansAch(cons,n.supports))n.achevement=n.anneeAch='';
-  n.series=d.get('series').split(';').map(s=>s.trim()).filter(Boolean);
+  const connues=nomsSeries();n.series=[...new Map(d.get('series').split(';').map(s=>s.trim()).filter(Boolean).map(x=>[norm(x),connues.get(norm(x))||x])).values()];
   n.estCompilation=d.has('estCompilation');
   db.games[n.id]=n;
   if([...old].sort().join()!==[...vers].sort().join()){const groupe=vers.length?uid():'';
@@ -284,12 +295,12 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
 }
 function editDlc(id,game){
  const d=id?db.dlc[id]:{game};
- dlg.innerHTML=`<form id="f"><h3 tabindex="-1" autofocus>DLC — ${esc(get(d.game)?.titre)}</h3><label>Titre du DLC<input name="titre" required value="${esc(d.titre)}"></label><label><input type="checkbox" name="possede" ${d.possede?'checked':''}> Possession</label><div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':''}<button type="button" id="close">Fermer</button></div></form>`;
+ dlg.innerHTML=`<form id="f">${BACK}<h3 tabindex="-1" autofocus>DLC — ${esc(get(d.game)?.titre)}</h3><label>Titre du DLC<input name="titre" required value="${esc(d.titre)}"></label><label><input type="checkbox" name="possede" ${d.possede?'checked':''}> Possession</label><div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':''}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
  delete dlg.dataset.dirty;$('#f').oninput=()=>dlg.dataset.dirty='1';
- const f=$('#f'),done=async r=>{db.dlc[r.id]=r;await save();dlg.close();render();autoSync()};
+ const f=$('#f'),done=async r=>{db.dlc[r.id]=r;await save();render();autoSync();curView&&get(curView)?viewGame(curView,true):dlg.close()};
  f.onsubmit=e=>{e.preventDefault();done({...d,id:id||uid(),titre:f.titre.value.trim(),possede:f.possede.checked,_m:Date.now()})};
- $('#close').onclick=()=>dlg.close();
+ $('#close').onclick=()=>curView&&get(curView)?viewGame(curView,true):dlg.close();
  if(id)$('#del').onclick=()=>confirm('Supprimer ce DLC ?')&&done({id,_del:true,_m:Date.now()});
 }
 
