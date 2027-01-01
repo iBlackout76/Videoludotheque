@@ -195,8 +195,8 @@ function setupComp(f,before,all){
 const BACK='<button type="button" class="back">‹ Retour</button>';
 const nomsSeries=()=>{const m=new Map();for(const g of live('games'))for(const x of g.series||[])if(!m.has(norm(x)))m.set(norm(x),x);return m};
 const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),l=live('games').filter(x=>x.id!==g.id&&x.statut!=='Liste de souhaits'&&(x.series||[]).some(y=>norm(y)===k)).sort(cmp);
- const key=g.id+'|'+k,tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small></button>`;
- return l.length?`<details class="serie" data-s="${esc(key)}" ${openSeries.has(key)?'open':''}><summary>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</summary><div class="strip">${l.map(tuile).join('')}</div></details>`:''}).join('');
+ const key=g.id+'|'+k;
+ return l.length?`<details class="serie" data-s="${esc(key)}" ${openSeries.has(key)?'open':''}><summary>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</summary><div class="strip">${l.map(row).join('')}</div></details>`:''}).join('');
 dlg.addEventListener('toggle',e=>{const k=e.target.dataset?.s;if(k)e.target.open?openSeries.add(k):openSeries.delete(k)},true);
 function viewGame(id,isBack){
  const g=get(id);if(!g)return;
