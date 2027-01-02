@@ -157,6 +157,15 @@ dialog.viewer[open]{display:flex;flex-direction:column;gap:10px}
 @media(hover:none) and (pointer:coarse){.vfl{display:none}}
 .vfl[hidden]{display:none}
 .vbas button:disabled{opacity:.4}
+.trbox{padding-top:8px}
+.view label.tr,label.tr{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+label.tr input{width:22px;height:22px;flex:none;margin:2px 0 0;padding:0}
+label.tr span{min-width:0;color:var(--fg)}label.tr b{display:block;font-size:14px}
+label.tr em{display:inline-block;font-style:normal;font-size:11px;color:#fff;background:var(--r);border-radius:999px;padding:1px 8px;margin:3px 0}
+label.tr small{display:block;font-size:12px;opacity:.8}
+label.tr:has(input:checked){border-color:#1f9d55}
+.trpc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:0 2px 10px;font-size:14px}
+.trpc progress{width:100%;height:10px;accent-color:#1f9d55}
 </style>
 </head>
 <body>
@@ -166,6 +175,6 @@ dialog.viewer[open]{display:flex;flex-direction:column;gap:10px}
 <main id="main"></main>
 <button id="add" class="primary" aria-label="Ajouter">+</button>
 <dialog id="dlg"></dialog>
-<script src="photos.js"></script>
+<script src="photos.js"></script><script src="trophees.js"></script>
 <script src="app.js"></script>
 </body></html>
