@@ -93,7 +93,7 @@ function render(){
  const c=$('#fc').value;
  $('#fc').innerHTML='<option value="">Toutes les consoles</option>'+CONSOLES.filter(x=>!GROUPE[x]).map(x=>`<option ${x===c?'selected':''}>${x}</option>`).join('');
  const m=$('#main');
- if(view==='Réglages'){settings(m);if(tabTrail.length)m.insertAdjacentHTML('afterbegin',BACK);return}
+ if(view==='Réglages'){settings(m);phReglages(m);if(tabTrail.length)m.insertAdjacentHTML('afterbegin',BACK);return}
  const q=norm($('#q').value);
  if(view==='DLC'){
   const l=live('dlc').map(d=>({...d,jeu:get(d.game)})).filter(d=>norm(d.titre+' '+(d.jeu?.titre||'')).includes(q)&&(!c||inConsole(d.jeu||{},c))).sort(cmp);
@@ -226,6 +226,7 @@ ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait p
 <dl>${fields.filter(x=>x[1]&&!(sans&&/achèvement/i.test(x[0]))).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 ${jeux.length?`<h4>Jeux de la compilation</h4><div class="minis">${jeux.map(tuile).join('')}</div>`:''}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
 ${dl.length?`<h4>DLC</h4>${dl.map(d=>`<p>${d.possede?'✅':'⬜️'} ${esc(d.titre)}</p>`).join('')}`:''}
+${phSection(g)}
 ${blocsSeries(g)}
 <div class="actions"><button type="button" id="edit" class="primary">Modifier</button><button type="button" id="close">Fermer</button></div></div>`;
  if(!dlg.open)dlg.showModal();
@@ -233,6 +234,7 @@ ${blocsSeries(g)}
  $('#edit').onclick=()=>editGame(id);
  $('#close').onclick=()=>dlg.close();
  if($('#back'))$('#back').onclick=()=>viewGame(g.compilation);
+ phBrancher(g);
 }
 function champAnnee(nom,titre,liste,v){v=v||'';
  const l=[...new Set([...liste.filter(Boolean),v].filter(Boolean))];
