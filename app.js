@@ -27,7 +27,7 @@ const merge=(a,b)=>{for(const t of['games','dlc'])for(const[id,r]of Object.entri
 const estComp=g=>live('games').some(x=>x.compilation===g.id);
 // une compilation n'est pas comptée : ce sont ses jeux qui le sont
 const isDone=g=>g.completion==='Terminé'&&!estComp(g);
-const isAch=g=>['Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations'].includes(g.achevement);
+const isAch=g=>!sansAch(consolesOf(g),g.supports||[])&&['Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations'].includes(g.achevement);
 const ANNEES_ACH=['',...Array.from({length:new Date().getFullYear()-2004},(_,i)=>String(new Date().getFullYear()-i))];
 let calYear=null,calCat=null,calPick=false;const openSeries=new Set();
 const VIEWS={
@@ -202,11 +202,12 @@ function setupComp(f,before,all){
 // séries : jeux possédés partageant la même série (souhaits exclus)
 const BACK='<button type="button" class="back">‹ Retour</button>';
 const nomsSeries=()=>{const m=new Map();for(const g of live('games'))for(const x of g.series||[])if(!m.has(norm(x)))m.set(norm(x),x);return m};
+const tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small>${pill(x.completion,tone(x.completion))}</button>`;
 // un jeu contenu dans une compilation est représenté par la compilation elle-même
 const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),vus=new Map();
  for(const x of live('games')){if(!(x.series||[]).some(y=>norm(y)===k))continue;const t=get(x.compilation)||x;
   if(t.id!==g.id&&t.id!==g.compilation&&t.statut!=='Liste de souhaits')vus.set(t.id,t)}
- const l=[...vus.values()].sort(cmp),key=g.id+'|'+k,tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small>${pill(x.completion,tone(x.completion))}</button>`;
+ const l=[...vus.values()].sort(cmp),key=g.id+'|'+k;
  return l.length?`<details class="serie" data-s="${esc(key)}" ${openSeries.has(key)?'open':''}><summary>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</summary><div class="minis">${l.map(tuile).join('')}</div></details>`:''}).join('');
 dlg.addEventListener('toggle',e=>{const k=e.target.dataset?.s;if(k)e.target.open?openSeries.add(k):openSeries.delete(k)},true);
 function viewGame(id,isBack){
@@ -214,7 +215,7 @@ function viewGame(id,isBack){
  if(!isBack&&dlg.open&&curView&&curView!==id)trail.push(curView);
  curView=id;
  const fields=[['Statut',g.statut],['Console',consTxt(g)],['Édition',g.edition],['Format(s)',(g.formats||[]).join(', ')],['Support(s)',(g.supports||[]).join(', ')],['Série/univers',(g.series||[]).join(', ')],['Complétion',g.completion],['Année de complétion',g.annee],['Achèvement',g.achevement],["Année d'achèvement",g.anneeAch],['Complétude',g.completude],['Commentaire(s)',g.commentaire]];
- const jeux=live('games').filter(x=>x.compilation===id).sort(cmp);
+ const jeux=live('games').filter(x=>x.compilation===id).sort(cmp),sans=sansAch(consolesOf(g),g.supports||[]);
  if(jeux.length){const detail=k=>jeux.filter(x=>x[k]).map(x=>x.titre+' : '+x[k]);
   fields.find(x=>x[0]==='Année de complétion')[1]=detail('annee').join('\n');
   fields.find(x=>x[0]==="Année d'achèvement")[1]=[...(isAch(g)&&g.anneeAch?['Compilation entière : '+g.anneeAch]:[]),...detail('anneeAch')].join('\n')}
@@ -222,8 +223,8 @@ function viewGame(id,isBack){
  const dl=live('dlc').filter(d=>d.game===id).sort(cmp);
  dlg.innerHTML=`<div class="view" style="--k:${skin(g.console).color}">${BACK}<div class="head">${emblemG(g)}<h3 tabindex="-1" autofocus>${esc(g.titre)}</h3></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
-<dl>${fields.filter(x=>x[1]).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-${block('compilation','Jeux de la compilation')}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
+<dl>${fields.filter(x=>x[1]&&!(sans&&/achèvement/i.test(x[0]))).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+${jeux.length?`<h4>Jeux de la compilation</h4><div class="minis">${jeux.map(tuile).join('')}</div>`:''}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
 ${dl.length?`<h4>DLC</h4>${dl.map(d=>`<p>${d.possede?'✅':'⬜️'} ${esc(d.titre)}</p>`).join('')}`:''}
 ${blocsSeries(g)}
 <div class="actions"><button type="button" id="edit" class="primary">Modifier</button><button type="button" id="close">Fermer</button></div></div>`;
@@ -245,7 +246,7 @@ function editGame(id){
  const g=id?db.games[id]:{statut:view==='Souhaits'?'Liste de souhaits':'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:[]};
  const all=live('games').filter(x=>x.id!==id).sort(cmp);
  const dl=id?live('dlc').filter(d=>d.game===id).sort(cmp):[];
- dlg.innerHTML=`<form id="f">${BACK}<h3 tabindex="-1" autofocus>${id?'Modifier':'Ajout rapide'}</h3>
+ dlg.innerHTML=`<form id="f">${BACK}${id?'<h3 tabindex="-1" autofocus>Modifier</h3>':''}
 <label>Statut<select name="statut">${opts(STATUTS,g.statut)}</select></label>
 <label>Titre<input name="titre" required value="${esc(g.titre)}"></label><div id="dup" class="sub"></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
@@ -271,7 +272,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
 <div class="actions"><button class="primary">Enregistrer</button>${id?'<button type="button" id="del">Supprimer</button>':'<button value="again">Enregistrer + suivant</button>'}<button type="button" id="close">Fermer</button></div></form>`;
  if(!dlg.open)dlg.showModal();
  dlg.scrollTop=0;
- dlg.querySelector('h3').focus({preventScroll:true});
+ dlg.querySelector('h3')?.focus({preventScroll:true});
  const f=$('#f');
  delete dlg.dataset.dirty;f.oninput=()=>dlg.dataset.dirty='1';
  const rules=()=>applyRules(f);f.console.onchange=rules;for(const i of f.querySelectorAll('[name=formats],[name=supports],[name=consoles]'))i.onchange=rules;
