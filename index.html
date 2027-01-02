@@ -110,7 +110,6 @@ h3,h4,.name{letter-spacing:-.005em}
 .hrow.num .track i{background:var(--num)}.hrow.num b,#stats .hrow.num b{color:var(--num)}
 button.back{display:inline-block;width:auto;margin:0 0 10px;padding:8px 14px;border-radius:999px;font-weight:600}
 .serie summary{margin-top:10px;padding:12px;background:var(--card);border-radius:14px}
-.strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0;-webkit-overflow-scrolling:touch}
 .yearnav{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
 .yearnav b{font-size:22px;color:var(--ac)}
 .yearnav button{width:52px;font-size:24px;padding:6px 0}
@@ -118,13 +117,18 @@ button.back{display:inline-block;width:auto;margin:0 0 10px;padding:8px 14px;bor
 .cases{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 button.case{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:14px}
 button.case b{font-size:28px}
-button.case[aria-pressed=true],.autres button[aria-pressed=true]{border:2px solid var(--ac)}
-.autres{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.autres button{width:auto;padding:8px 14px;border-radius:999px}
-.strip{scroll-snap-type:x mandatory}
-.strip .row{flex:0 0 86%;max-width:340px;box-sizing:border-box;scroll-snap-align:start}
-.strip .row .info{min-width:0}
-.strip .row .name{white-space:normal;overflow-wrap:anywhere}
+button.case[aria-pressed=true]{border:2px solid var(--ac)}
+.minis,.annees{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.minis{padding-top:8px}
+@media(min-width:600px){.minis,.annees{grid-template-columns:repeat(4,minmax(0,1fr))}}
+button.mini{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;min-width:0;border-top:3px solid var(--k);border-radius:14px;text-align:center;white-space:normal}
+button.mini span{max-width:100%;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+button.mini small{font-size:11px;opacity:.7;font-weight:400}
+.autres{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.autres button{flex:1 1 140px;width:auto;border-radius:999px}
+.autres button[aria-pressed=true],.annees button[aria-pressed=true]{border:2px solid var(--ac)}
+.annees button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 6px;border-radius:14px}
+.annees b{font-size:20px}.annees small{font-size:12px;font-weight:400}
 </style>
 </head>
 <body>

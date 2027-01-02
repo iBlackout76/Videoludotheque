@@ -25,7 +25,7 @@ const merge=(a,b)=>{for(const t of['games','dlc'])for(const[id,r]of Object.entri
 const isDone=g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service'].includes(g.annee);
 const isAch=g=>['Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations'].includes(g.achevement);
 const ANNEES_ACH=['',...Array.from({length:new Date().getFullYear()-2004},(_,i)=>String(new Date().getFullYear()-i))];
-let calYear=null,calCat=null;const openSeries=new Set();
+let calYear=null,calCat=null,calPick=false;const openSeries=new Set();
 const VIEWS={
  'Collection':g=>g.completion!=='Archivé'&&!['Liste de souhaits','Précommandé','Acheté','Archivé'].includes(g.statut),
  'Souhaits':g=>['Liste de souhaits','Acheté','Précommandé'].includes(g.statut),
@@ -112,12 +112,15 @@ function calendar(l){
  const i=years.indexOf(calYear),o=by[calYear];
  const arrow=(y,t,label)=>`<button type="button" data-year="${y||''}" aria-label="${label}" ${y?'':'disabled'}>${t}</button>`;
  const tile=(k,t)=>`<button type="button" class="case" data-cat="${k}" aria-pressed="${calCat===k}"><span>${t}</span><b>${o[k].length}</b></button>`;
- return`<div class="yearnav">${arrow(i<0?years[0]:years[i+1],'‹','Année précédente')}<b>${esc(calYear)}</b>${arrow(i>0?years[i-1]:'','›','Année suivante')}</div>
+ const nb=y=>new Set([...by[y].f,...by[y].a].map(g=>g.id)).size;
+ const haut=`<div class="autres">${autres.map(y=>`<button type="button" data-year="${y}" aria-pressed="${!calPick&&calYear===y}">${y} (${nb(y)})</button>`).join('')}${years.length?`<button type="button" data-pick aria-pressed="${calPick}">📅 Voir le calendrier</button>`:''}</div>`;
+ if(calPick)return haut+`<div class="annees">${years.map(y=>`<button type="button" data-year="${y}" aria-pressed="${calYear===y}"><b>${y}</b><small>🏁 ${by[y].f.length} · 🏆 ${by[y].a.length}</small></button>`).join('')}</div>`;
+ return haut+`<div class="yearnav">${arrow(i<0?years[0]:years[i+1],'‹','Année précédente')}<b>${esc(calYear)}</b>${arrow(i>0?years[i-1]:'','›','Année suivante')}</div>
 <div class="cases">${tile('f','🏁 Terminés')}${tile('a','🏆 Achèvement')}</div>
-${calCat?(o[calCat].length?grid([...o[calCat]].sort(cmp)):'<p class="sub">Aucun jeu.</p>'):'<p class="sub">Touche une case pour voir les jeux.</p>'}
-${autres.length?`<div class="autres">${autres.map(y=>`<button type="button" data-year="${y}" aria-pressed="${calYear===y}">${y}</button>`).join('')}</div>`:''}`}
+${calCat?(o[calCat].length?grid([...o[calCat]].sort(cmp)):'<p class="sub">Aucun jeu.</p>'):'<p class="sub">Touche une case pour voir les jeux.</p>'}`}
 $('#main').addEventListener('click',e=>{const y=e.target.closest('[data-year]'),c=e.target.closest('[data-cat]');
- if(y&&y.dataset.year){calYear=y.dataset.year;render()}else if(c){calCat=calCat===c.dataset.cat?null:c.dataset.cat;render()}});
+ if(e.target.closest('[data-pick]')){calPick=!calPick;render()}
+ else if(y&&y.dataset.year){calYear=y.dataset.year;calPick=false;render()}else if(c){calCat=calCat===c.dataset.cat?null:c.dataset.cat;render()}});
 function chart(m,l){
  const by={};for(const g of l){const o=by[famille(g.console)||'(sans)']??={p:0,n:0,t:0};o.t++;if(g.formats?.includes('Physique'))o.p++;if(g.formats?.includes('Numérique'))o.n++}
   m.innerHTML=`<p class="sub">${l.length} jeux · <b style="color:var(--phy)">■</b> Physique · <b style="color:var(--num)">■</b> Numérique</p>`+Object.entries(by).sort().map(([k,o])=>`<div class="stat"><div style="display:flex;gap:10px;align-items:center;--k:${skin(k).color}">${emblem(k==='(sans)'?'':k)}<b>${esc(k)}</b></div> <span class="sub">${o.t} (physique ${o.p}, numérique ${o.n})</span><div class="bar"><i style="width:${o.p/(o.p+o.n||1)*100}%;background:var(--phy)"></i><i style="width:${o.n/(o.p+o.n||1)*100}%;background:var(--num)"></i></div></div>`).join('');
@@ -140,7 +143,7 @@ dlg.addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
 $('#main').addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
 let touch=null;
 addEventListener('touchstart',e=>{const t=e.touches[0];
- touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea,.strip')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+ touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
 addEventListener('touchend',e=>{if(!touch)return;const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=Math.abs(t.clientY-touch.y);
  if(dx>80&&dy<dx*0.5&&Date.now()-touch.at<700){e.preventDefault();goBack()}touch=null},{passive:false});
 const opts=(list,v)=>[...new Set([...list,v??''])].map(o=>`<option ${o===(v??'')?'selected':''}>${esc(o)}</option>`).join('');
@@ -194,9 +197,12 @@ function setupComp(f,before,all){
 // séries : jeux possédés partageant la même série (souhaits exclus)
 const BACK='<button type="button" class="back">‹ Retour</button>';
 const nomsSeries=()=>{const m=new Map();for(const g of live('games'))for(const x of g.series||[])if(!m.has(norm(x)))m.set(norm(x),x);return m};
-const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),l=live('games').filter(x=>x.id!==g.id&&x.statut!=='Liste de souhaits'&&(x.series||[]).some(y=>norm(y)===k)).sort(cmp);
- const key=g.id+'|'+k;
- return l.length?`<details class="serie" data-s="${esc(key)}" ${openSeries.has(key)?'open':''}><summary>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</summary><div class="strip">${l.map(row).join('')}</div></details>`:''}).join('');
+// un jeu contenu dans une compilation est représenté par la compilation elle-même
+const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),vus=new Map();
+ for(const x of live('games')){if(!(x.series||[]).some(y=>norm(y)===k))continue;const t=get(x.compilation)||x;
+  if(t.id!==g.id&&t.id!==g.compilation&&t.statut!=='Liste de souhaits')vus.set(t.id,t)}
+ const l=[...vus.values()].sort(cmp),key=g.id+'|'+k,tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small>${pill(x.completion,tone(x.completion))}</button>`;
+ return l.length?`<details class="serie" data-s="${esc(key)}" ${openSeries.has(key)?'open':''}><summary>Série : ${esc(nom)} (${l.length} autre${l.length>1?'s':''})</summary><div class="minis">${l.map(tuile).join('')}</div></details>`:''}).join('');
 dlg.addEventListener('toggle',e=>{const k=e.target.dataset?.s;if(k)e.target.open?openSeries.add(k):openSeries.delete(k)},true);
 function viewGame(id,isBack){
  const g=get(id);if(!g)return;
