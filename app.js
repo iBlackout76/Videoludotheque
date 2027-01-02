@@ -147,7 +147,7 @@ dlg.addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
 $('#main').addEventListener('click',e=>{if(e.target.closest('.back'))goBack()});
 let touch=null;
 addEventListener('touchstart',e=>{const t=e.touches[0];
- touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
+ touch=e.touches.length===1&&!e.target.closest('nav,input,select,textarea,.viewer')?{x:t.clientX,y:t.clientY,at:Date.now()}:null},{passive:true});
 addEventListener('touchend',e=>{if(!touch)return;const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=Math.abs(t.clientY-touch.y);
  if(dx>80&&dy<dx*0.5&&Date.now()-touch.at<700){e.preventDefault();goBack()}touch=null},{passive:false});
 const opts=(list,v)=>[...new Set([...list,v??''])].map(o=>`<option ${o===(v??'')?'selected':''}>${esc(o)}</option>`).join('');
@@ -202,7 +202,10 @@ function setupComp(f,before,all){
 // séries : jeux possédés partageant la même série (souhaits exclus)
 const BACK='<button type="button" class="back">‹ Retour</button>';
 const nomsSeries=()=>{const m=new Map();for(const g of live('games'))for(const x of g.series||[])if(!m.has(norm(x)))m.set(norm(x),x);return m};
-const tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small>${pill(x.completion,tone(x.completion))}</button>`;
+// badge d'achèvement des tuiles (rien sur les consoles sans achèvement)
+const pastilleAch=x=>{const a=x.achevement;if(sansAch(consolesOf(x),x.supports||[])||!a||a==="Pas d'achèvement"||a==='Voir les jeux compilés')return'';
+ return pill('🏆 '+(a==='Trophée Platine'?'Platiné':a),isAch(x)?'#0a84c6':tone(a))};
+const tuile=x=>`<button type="button" class="mini" data-id="${esc(x.id)}" style="--k:${skin(x.console).color}">${emblemG(x)}<span>${esc(x.titre)}</span><small>${esc(consTxt(x))}</small>${pill(x.completion,tone(x.completion))}${pastilleAch(x)}</button>`;
 // un jeu contenu dans une compilation est représenté par la compilation elle-même
 const blocsSeries=g=>(g.series||[]).map(nom=>{const k=norm(nom),vus=new Map();
  for(const x of live('games')){if(!(x.series||[]).some(y=>norm(y)===k))continue;const t=get(x.compilation)||x;
