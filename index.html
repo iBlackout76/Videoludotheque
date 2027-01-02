@@ -144,7 +144,6 @@ button.anbtn{width:100%;text-align:left}
 label.phbtn{display:flex;align-items:center;justify-content:center;text-align:center;margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--fg);font-size:14px;cursor:pointer}
 button.phmini{display:flex;flex-direction:column;gap:4px;padding:6px;min-width:0;white-space:normal}
 .phmini img,.phvide{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:grid;place-items:center}
-.phapercu img{display:block;max-width:100%;max-height:50dvh;margin:8px auto;border-radius:12px}
 dialog.viewer{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);background:#000;color:#fff;box-sizing:border-box}
 dialog.viewer[open]{display:flex;flex-direction:column;gap:10px}
 .vhaut button{width:auto;border-radius:999px}
@@ -157,6 +156,7 @@ dialog.viewer[open]{display:flex;flex-direction:column;gap:10px}
 .vfl[data-v=avant]{left:0}.vfl[data-v=apres]{right:0}.vfl:disabled{opacity:.2}
 @media(hover:none) and (pointer:coarse){.vfl{display:none}}
 .vfl[hidden]{display:none}
+.vbas button:disabled{opacity:.4}
 </style>
 </head>
 <body>

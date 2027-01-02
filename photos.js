@@ -25,26 +25,38 @@ async function phAfficher(g,box){
  const c=phCfg();
  if(!c.url||!c.cle){box.innerHTML='<p class="sub">Configure d’abord les photos dans Réglages › Photos (Google Drive).</p>';return}
  const q={jeu:g.id,dossier:[g.titre,consTxt(g)].filter(Boolean).join(' - ')};
- let remplace=null,apercu=null,liste=[];
+ let remplace=null,liste=[];
  box.innerHTML=`<div class="phlist"><p class="sub">Chargement…</p></div>
 <div class="phajout"><label>Catégorie<select class="phcat">${CATEGORIES.map(x=>`<option>${x}</option>`).join('')}</select></label>
 <div class="phboutons"><label class="phbtn">📷 Prendre une photo<input type="file" accept="image/*" hidden></label></div></div>
-<div class="phapercu"></div><p class="sub phmsg" aria-live="polite"></p>`;
+<p class="sub phmsg" aria-live="polite"></p>`;
  const $b=s=>box.querySelector(s),say=t=>$b('.phmsg').textContent=t;
  const lister=async()=>{try{const{photos}=await phApi(c,{...q,action:'liste'});
    photos.sort(phTri);liste=photos;
    $b('.phlist').innerHTML=photos.length?`<div class="minis">${photos.map(p=>`<button type="button" class="phmini" data-photo="${esc(p.id)}" data-nom="${esc(p.nom)}">${p.mini?`<img src="${esc(p.mini)}" alt="Photo">`:'<span class="phvide">🖼</span>'}</button>`).join('')}</div>`:'<p class="sub">Aucune photo pour ce jeu.</p>';
    for(const p of photos)if(!p.mini)phApi(c,{...q,action:'voir',id:p.id}).then(({data})=>{const b=[...box.querySelectorAll('[data-photo]')].find(x=>x.dataset.photo===p.id);if(b)b.innerHTML=`<img src="${esc(data)}" alt="Photo">`}).catch(()=>{});
   }catch(e){$b('.phlist').innerHTML=`<p class="sub">⚠️ ${esc(e.message)}</p>`}};
- const annuler=()=>{apercu=null;$b('.phapercu').innerHTML=''};
- for(const input of box.querySelectorAll('input[type=file]'))input.onchange=async()=>{
-  const file=input.files[0];input.value='';if(!file)return;say('Préparation…');
-  try{
-   const data=await phReduire(file);
-   apercu={data};say('');
-   $b('.phapercu').innerHTML=`<img src="${data}" alt="Aperçu"><div class="phboutons"><button type="button" class="primary" data-act="envoyer">Enregistrer</button><button type="button" data-act="annuler">Annuler</button></div>`;
-   $b('.phapercu').scrollIntoView({block:'nearest'});
-  }catch(e){say(e.message)}};
+ const fichier=$b('input[type=file]');
+ // un ajout lancé par le bouton principal n'est jamais un remplacement
+ $b('.phbtn').onclick=()=>remplace=null;
+ // aperçu en plein écran dès que la photo est choisie
+ const apercevoir=data=>{const v=document.createElement('dialog'),nom=$b('.phcat').value,ancien=remplace;let envoi=false;v.className='viewer';
+  v.innerHTML=`<div class="vhaut"><strong>${esc(nom)}</strong><span>${ancien?'Remplacement':''}</span></div><div class="vimg"><img src="${data}" alt="Aperçu"></div><p class="vmsg" aria-live="polite"></p><div class="vbas"><button type="button" data-v="annuler">Annuler</button><button type="button" class="primary" data-v="envoyer">Enregistrer</button></div>`;
+  const dire=t=>v.querySelector('.vmsg').textContent=t,boutons=v.querySelectorAll('button');
+  v.addEventListener('cancel',e=>{if(envoi)e.preventDefault()});
+  v.addEventListener('close',()=>{remplace=null;v.remove()});
+  v.addEventListener('click',async e=>{const act=e.target.closest('[data-v]')?.dataset.v;if(!act||envoi)return;
+   if(act==='annuler')return v.close();
+   envoi=true;for(const b of boutons)b.disabled=true;dire('Envoi vers Google Drive…');
+   try{
+    await phApi(c,{...q,action:'envoi',nom,data:data.split(',')[1]});
+    if(ancien)await phApi(c,{...q,action:'supprimer',id:ancien});
+    v.close();say('Photo enregistrée sur Google Drive.');await lister();
+   }catch(x){envoi=false;for(const b of boutons)b.disabled=false;dire(x.message)}});
+  document.body.append(v);v.showModal()};
+ fichier.onchange=async()=>{
+  const file=fichier.files[0];fichier.value='';if(!file)return;say('Préparation…');
+  try{const data=await phReduire(file);say('');if(box.isConnected&&dlg.open)apercevoir(data)}catch(e){say(e.message)}};
  // visionneuse plein écran (fenêtre au-dessus de la fiche)
  const visionner=(depart,data)=>{const v=document.createElement('dialog'),photos=[...liste],cache=new Map([[photos[depart].id,data]]);let i=depart,voulu=depart;v.className='viewer';
   v.innerHTML=`<div class="vhaut"><button type="button" data-v="fermer">‹ Retour</button><span class="vnum"></span></div><div class="vimg"><button type="button" class="vfl" data-v="avant" aria-label="Photo précédente">‹</button><img alt="Photo"><button type="button" class="vfl" data-v="apres" aria-label="Photo suivante">›</button></div><div class="vbas"><button type="button" data-v="remplacer">Remplacer</button><button type="button" data-v="supprimer">Supprimer</button><button type="button" data-v="fermer">Fermer la photo</button></div><p class="vmsg" aria-live="polite"></p>`;
@@ -63,25 +75,18 @@ async function phAfficher(g,box){
    const act=e.target.closest('[data-v]')?.dataset.v;if(!act)return;const{id,nom}=photos[i];
    if(act==='avant')aller(i-1);if(act==='apres')aller(i+1);
    if(act==='fermer')v.close();
-   if(act==='remplacer'){remplace=id;const base=nom.replace(/( \d+)?\.\w+$/,'');if(CATEGORIES.includes(base))$b('.phcat').value=base;v.close();
-    say('Prends ou choisis la nouvelle photo, puis touche Enregistrer.');$b('.phajout').scrollIntoView({block:'nearest'})}
+   if(act==='remplacer'){const base=nom.replace(/( \d+)?\.\w+$/,'');if(CATEGORIES.includes(base))$b('.phcat').value=base;v.close();
+    // le choix de la nouvelle photo s'ouvre tout de suite
+    fichier.click();remplace=id}
    if(act==='supprimer'){if(!confirm('Supprimer définitivement cette photo de Google Drive ?'))return;dire('Suppression…');
-    try{await phApi(c,{...q,action:'supprimer',id});remplace=null;v.close();say('Photo supprimée.');await lister()}catch(x){dire(x.message)}}});
+    try{await phApi(c,{...q,action:'supprimer',id});v.close();say('Photo supprimée.');await lister()}catch(x){dire(x.message)}}});
   montrer();v.showModal()};
  box.onclick=async e=>{
-  const act=e.target.closest('[data-act]')?.dataset.act,p=e.target.closest('[data-photo]');
+  const p=e.target.closest('[data-photo]');
   if(p){say('Chargement de la photo…');const id=p.dataset.photo;
    try{const{data}=await phApi(c,{...q,action:'voir',id});say('');const n=liste.findIndex(x=>x.id===id);if(n>=0&&box.isConnected&&dlg.open)visionner(n,data)}catch(x){say(x.message)}
    return}
-  if(act==='annuler'){remplace=null;annuler();say('')}
-  if(act==='envoyer'&&apercu){
-   const a=apercu,bouton=e.target.closest('button');bouton.disabled=true;say('Envoi vers Google Drive…');
-   try{
-    await phApi(c,{...q,action:'envoi',nom:$b('.phcat').value,data:a.data.split(',')[1]});
-    if(remplace){await phApi(c,{...q,action:'supprimer',id:remplace});remplace=null}
-    say('Photo enregistrée sur Google Drive.');annuler();await lister();
-   }catch(x){say(x.message);bouton.disabled=false}
-  }};
+ };
  await lister()}
 function phReglages(m){
  const c=phCfg();
