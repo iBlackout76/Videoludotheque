@@ -129,6 +129,15 @@ button.mini small{font-size:11px;opacity:.7;font-weight:400}
 .autres button[aria-pressed=true],.annees button[aria-pressed=true]{border:2px solid var(--ac)}
 .annees button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 6px;border-radius:14px}
 .annees b{font-size:20px}.annees small{font-size:12px;font-weight:400}
+dd{white-space:pre-line}
+.champ{margin:10px 0}.champ>span{display:block;margin-bottom:4px;font-size:13px;font-weight:600;color:var(--mut)}
+button.anbtn{width:100%;text-align:left}
+.angrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.angrid[hidden],.champ[hidden]{display:none}
+.angrid button{padding:12px 4px;white-space:normal}
+.angrid button[aria-pressed=true]{border:2px solid var(--ac);color:var(--ac)}
+.angrid .effacer{grid-column:1/-1}
+@media(min-width:600px){.angrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 </head>
 <body>

@@ -6,7 +6,7 @@ const famille=c=>GROUPE[c]||c;
 const STATUTS=['Dans la collection','Liste de souhaits','Précommandé','Acheté','Archivé'];
 const COMPLETION=['Pas commencé','En cours','Partiellement','Terminé','Jeu service','Archivé'];
 const ACHEV=['Pas commencé','En cours','Partiellement','Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations','Voir les jeux compilés',"Pas d'achèvement"];
-const ANNEES=['',...Array.from({length:new Date().getFullYear()-2013},(_,i)=>String(new Date().getFullYear()-i)),'Indéterminée','Voir les jeux compilés','Jeu service'];
+const ANNEES=['',...Array.from({length:new Date().getFullYear()-2013},(_,i)=>String(new Date().getFullYear()-i)),'Indéterminée'];
 const FORMATS=['Physique','Numérique'];
 const SUPPORTS=['Cartouche','CD','DVD','BD','BD UHD','Téléchargement','UMD','PlayStation Store','PlayStation Store - Classic PSOne','Mini DVD - Disque optique Nintendo GameCube','DVD - Disque optique Nintendo Wii','iDensity - Disque optique Nintendo Wii U','DSi Shop - DSiWare','Wii Shop - WiiWare','Wii Shop - Virtual Console','Nintendo eShop','Nintendo eShop - Virtual Console','Nintendo eShop - Virtual Console - Programme Ambassadeur','Xbox Games Store','Xbox Games Store - Xbox Live Arcade','Xbox Games Store - Xbox Live Indie Games','Microsoft Store','Steam','App Store','App Store - Apple Arcade','Google Play Store'];
 const CHART_EXCLUDED=['PlayStation Store - Classic PSOne','Wii Shop - Virtual Console','Nintendo eShop - Virtual Console','Nintendo eShop - Virtual Console - Programme Ambassadeur','Xbox Games Store - Xbox Live Arcade'];
@@ -15,14 +15,18 @@ const CHART_EXCLUDED=['PlayStation Store - Classic PSOne','Wii Shop - Virtual Co
 let db={games:{},dlc:{}};
 const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('ludo',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
 async function load(){const d=await idb();return new Promise((ok,ko)=>{const r=d.transaction('kv').objectStore('kv').get('db');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
-async function save(){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(db,'db');t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
+// anciennes valeurs d'année supprimées ; un jeu service reste identifié par sa complétion
+const nettoyer=()=>{for(const g of Object.values(db.games||{})){if(g.annee==='Jeu service'){g.completion='Jeu service';g.annee=''}else if(g.annee==='Voir les jeux compilés')g.annee=''}};
+async function save(){nettoyer();const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(db,'db');t.oncomplete=ok;t.onerror=()=>ko(t.error)})}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const live=t=>Object.values(db[t]).filter(x=>!x._del);
 const get=id=>db.games[id]&&!db.games[id]._del?db.games[id]:null;
 const merge=(a,b)=>{for(const t of['games','dlc'])for(const[id,r]of Object.entries(b[t]||{}))if(!a[t][id]||r._m>a[t][id]._m)a[t][id]=r;return a};
 
 /* ---------- vues (mêmes filtres que Notion) ---------- */
-const isDone=g=>g.completion==='Terminé'&&!['Voir les jeux compilés','Jeu service'].includes(g.annee);
+const estComp=g=>live('games').some(x=>x.compilation===g.id);
+// une compilation n'est pas comptée : ce sont ses jeux qui le sont
+const isDone=g=>g.completion==='Terminé'&&!estComp(g);
 const isAch=g=>['Trophée Platine','Tous les trophées','Tous les succès','Toutes les réalisations'].includes(g.achevement);
 const ANNEES_ACH=['',...Array.from({length:new Date().getFullYear()-2004},(_,i)=>String(new Date().getFullYear()-i))];
 let calYear=null,calCat=null,calPick=false;const openSeries=new Set();
@@ -157,7 +161,10 @@ const sansAch=(cons,supports)=>supports.includes('PlayStation Store - Classic PS
 function applyRules(f){
  const multi=f.multi.checked,cons=consolesForm(f);
  $('#oneC').hidden=multi;$('#manyC').hidden=!multi;
- f.anneeAch.parentNode.hidden=f.achevement.parentNode.hidden=sansAch(cons,[...f.querySelectorAll('[name=supports]:checked')].map(i=>i.value));
+ const sans=sansAch(cons,[...f.querySelectorAll('[name=supports]:checked')].map(i=>i.value)),compil=f.estCompilation.checked;
+ f.achevement.parentNode.hidden=sans;
+ f.annee.parentNode.hidden=compil;$('#anComp').hidden=!compil;
+ f.anneeAch.parentNode.hidden=sans||(compil&&!isAch({achevement:f.achevement.value}));
  const apple=cons.length>0&&cons.every(c=>c==='iOS');
  for(const i of f.querySelectorAll('[name=formats]')){if(apple)i.checked=i.value==='Numérique';i.parentNode.hidden=apple&&i.value!=='Numérique'}
  const formats=[...f.querySelectorAll('[name=formats]:checked')].map(i=>i.value);
@@ -168,12 +175,10 @@ function applyRules(f){
 function applyComp(pid,forced){
  const p=get(pid);if(!p)return;
  const kids=()=>live('games').filter(x=>x.compilation===pid&&!['Archivé','Jeu service'].includes(x.completion));
- if(forced){const year=/^\d{4}$/.test(p.annee)?p.annee:'';
-  for(const k of kids())if(k.completion!=='Terminé'||(year&&!k.annee))db.games[k.id]={...k,completion:'Terminé',annee:k.annee||year,_m:Date.now()}}
+ if(forced)for(const k of kids())if(k.completion!=='Terminé')db.games[k.id]={...k,completion:'Terminé',_m:Date.now()}
  const c=kids().map(k=>k.completion);if(!c.length)return;
  const v=c.every(x=>x==='Terminé')?'Terminé':c.every(x=>x==='Pas commencé')?'Pas commencé':c.some(x=>x==='Terminé'||x==='Partiellement')?'Partiellement':'En cours';
- const annee=v==='Terminé'?'Voir les jeux compilés':p.annee==='Voir les jeux compilés'?'':p.annee||'';
- if(v!==p.completion||annee!==(p.annee||''))db.games[pid]={...p,completion:v,annee,_m:Date.now()}
+ if(v!==p.completion)db.games[pid]={...p,completion:v,_m:Date.now()}
 }
 function setupComp(f,before,all){
  const items=before.map(x=>({id:x.id,titre:x.titre}));
@@ -208,12 +213,16 @@ function viewGame(id,isBack){
  const g=get(id);if(!g)return;
  if(!isBack&&dlg.open&&curView&&curView!==id)trail.push(curView);
  curView=id;
- const fields=[['Statut',g.statut],['Console',consTxt(g)],['Édition',g.edition],['Format(s)',(g.formats||[]).join(', ')],['Support(s)',(g.supports||[]).join(', ')],['Série/univers',(g.series||[]).join(', ')],['Complétion',g.completion],['Année de complétion',g.annee],['Achèvement',g.achevement],["Année d'achèvement",g.anneeAch],['Complétude',g.completude],['Commentaire(s)',g.commentaire]].filter(x=>x[1]);
+ const fields=[['Statut',g.statut],['Console',consTxt(g)],['Édition',g.edition],['Format(s)',(g.formats||[]).join(', ')],['Support(s)',(g.supports||[]).join(', ')],['Série/univers',(g.series||[]).join(', ')],['Complétion',g.completion],['Année de complétion',g.annee],['Achèvement',g.achevement],["Année d'achèvement",g.anneeAch],['Complétude',g.completude],['Commentaire(s)',g.commentaire]];
+ const jeux=live('games').filter(x=>x.compilation===id).sort(cmp);
+ if(jeux.length){const detail=k=>jeux.filter(x=>x[k]).map(x=>x.titre+' : '+x[k]);
+  fields.find(x=>x[0]==='Année de complétion')[1]=detail('annee').join('\n');
+  fields.find(x=>x[0]==="Année d'achèvement")[1]=[...(isAch(g)&&g.anneeAch?['Compilation entière : '+g.anneeAch]:[]),...detail('anneeAch')].join('\n')}
  const block=(k,t)=>{const s=live('games').filter(x=>x[k]===id).sort(cmp);return s.length?`<h4>${t}</h4>${grid(s)}`:''};
  const dl=live('dlc').filter(d=>d.game===id).sort(cmp);
  dlg.innerHTML=`<div class="view" style="--k:${skin(g.console).color}">${BACK}<div class="head">${emblemG(g)}<h3 tabindex="-1" autofocus>${esc(g.titre)}</h3></div>
 ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait partie de : ${esc(get(g.compilation).titre)} ›</button>`:''}
-<dl>${fields.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+<dl>${fields.filter(x=>x[1]).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 ${block('compilation','Jeux de la compilation')}${versionsDe(id).length?`<h4>Variante(s)</h4>${grid(versionsDe(id))}`:''}
 ${dl.length?`<h4>DLC</h4>${dl.map(d=>`<p>${d.possede?'✅':'⬜️'} ${esc(d.titre)}</p>`).join('')}`:''}
 ${blocsSeries(g)}
@@ -224,6 +233,14 @@ ${blocsSeries(g)}
  $('#close').onclick=()=>dlg.close();
  if($('#back'))$('#back').onclick=()=>viewGame(g.compilation);
 }
+function champAnnee(nom,titre,liste,v){v=v||'';
+ const l=[...new Set([...liste.filter(Boolean),v].filter(Boolean))];
+ return`<div class="champ"><span>${titre}</span><input type="hidden" name="${nom}" value="${esc(v)}"><button type="button" class="anbtn" aria-expanded="false">📅 <b>${esc(v||'Choisir une année')}</b></button><div class="angrid" hidden>${l.map(y=>`<button type="button" data-an="${esc(y)}" aria-pressed="${y===v}">${esc(y)}</button>`).join('')}<button type="button" data-an="" class="effacer">Effacer</button></div></div>`}
+function brancherAnnees(f){for(const c of f.querySelectorAll('.champ')){const b=c.querySelector('.anbtn'),gr=c.querySelector('.angrid'),i=c.querySelector('input');
+ const ouvrir=o=>{gr.hidden=!o;b.setAttribute('aria-expanded',o)};
+ b.onclick=()=>ouvrir(gr.hidden);
+ gr.onclick=e=>{const y=e.target.closest('[data-an]');if(!y)return;i.value=y.dataset.an;b.querySelector('b').textContent=i.value||'Choisir une année';
+  for(const x of gr.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed',x.dataset.an===i.value);ouvrir(false);dlg.dataset.dirty='1'}}}
 function editGame(id){
  const g=id?db.games[id]:{statut:view==='Souhaits'?'Liste de souhaits':'Dans la collection',completion:'Pas commencé',achevement:'Pas commencé',formats:[]};
  const all=live('games').filter(x=>x.id!==id).sort(cmp);
@@ -242,9 +259,10 @@ ${get(g.compilation)?`<button type="button" id="back" class="partof">📦 Fait p
 <fieldset><legend>Support(s)</legend>${checks('supports',SUPPORTS,g.supports)}</fieldset>
 <label>Série/univers (séparés par ;)<input name="series" list="seriesList" autocomplete="off" value="${esc((g.series||[]).join('; '))}"></label><datalist id="seriesList"></datalist>
 <label>Complétion<select name="completion">${opts(COMPLETION,g.completion)}</select></label>
-<label>Année de complétion<select name="annee">${opts(ANNEES,g.annee)}</select></label>
+${champAnnee('annee','Année de complétion',ANNEES,g.annee)}
 <label>Achèvement<select name="achevement">${opts(ACHEV,g.achevement)}</select></label>
-<label>Année d'achèvement<select name="anneeAch">${opts(ANNEES_ACH,g.anneeAch)}</select></label>
+${champAnnee('anneeAch',"Année d'achèvement",ANNEES_ACH,g.anneeAch)}
+<p class="sub" id="anComp" hidden>Les années d'une compilation viennent de ses jeux : renseigne-les sur leurs fiches.</p>
 <label>Complétude<input name="completude" value="${esc(g.completude)}"></label>
 <label>Commentaire(s)<textarea name="commentaire">${esc(g.commentaire)}</textarea></label>
 <label for="verNew">Variante(s)</label><div id="verList"></div><div class="addline"><input id="verNew" list="jeux" placeholder="Chercher une variante" aria-label="Chercher une variante"><button type="button" id="verAdd">Ajouter</button></div>
@@ -277,6 +295,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
  drawVer();
  const before=id?live('games').filter(x=>x.compilation===id).sort(cmp):[];
  const comp=setupComp(f,before,all);
+ brancherAnnees(f);f.achevement.onchange=rules;f.estCompilation.addEventListener('change',rules);rules();
  if($('#back'))$('#back').onclick=()=>viewGame(g.compilation);
  f.titre.oninput=()=>{const t=norm(f.titre.value.trim());const d=t?all.filter(x=>norm(x.titre)===t):[];$('#dup').textContent=d.length?'⚠️ Déjà présent : '+d.map(x=>consTxt(x)+' ('+x.statut+')').join(', '):''};
  f.onsubmit=async e=>{e.preventDefault();if(f.estCompilation.checked&&!comp.add())return;
@@ -290,6 +309,7 @@ ${id?`<h4>DLC</h4>${dl.map(d=>`<div class="row" data-dlc="${esc(d.id)}">${d.poss
   if(sansAch(cons,n.supports))n.achevement=n.anneeAch='';
   const connues=nomsSeries();n.series=[...new Map(d.get('series').split(';').map(s=>s.trim()).filter(Boolean).map(x=>[norm(x),connues.get(norm(x))||x])).values()];
   n.estCompilation=d.has('estCompilation');
+  if(n.estCompilation){n.annee='';if(!isAch(n))n.anneeAch=''}
   db.games[n.id]=n;
   if([...old].sort().join()!==[...vers].sort().join()){const groupe=vers.length?uid():'';
    for(const v of new Set([n.id,...old,...vers]))db.games[v]={...db.games[v],groupe:v===n.id||vers.includes(v)?groupe:'',origine:'',substitution:'',_m:Date.now()}}
@@ -387,5 +407,5 @@ $('#add').onclick=()=>editGame();
 for(const el of[$('#main'),dlg])el.addEventListener('click',e=>{if(e.target.id==='more'){limit+=200;return render()}const g=e.target.closest('[data-id]'),d=e.target.closest('[data-dlc]');if(g)viewGame(g.dataset.id);else if(d)editDlc(d.dataset.dlc)});
 addEventListener('online',autoSync);
 document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&autoSync());
-load().then(d=>{if(d)db=d;render();autoSync();navigator.storage?.persist?.()});
+load().then(d=>{if(d){db=d;nettoyer()}render();autoSync();navigator.storage?.persist?.()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
